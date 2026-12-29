@@ -53,11 +53,16 @@ button:disabled{opacity:.5}
   <input id="name" maxlength="12" placeholder="Твой ник">
   <button id="wopen" class="pick"></button>
   <div id="weapons" class="list">
-    <button data-w="sword" class="on">⚔️ Меч</button><button data-w="spear">🔱 Копьё</button><button data-w="bow">🏹 Лук</button><button data-w="bomb">💣 Бомба</button>
+    <button data-w="sword" class="on">⚔️ Меч</button>
+    <button data-w="spear">🔱 Копьё</button>
+    <button data-w="bow">🏹 Лук</button>
+    <button data-w="bomb">💣 Бомба</button>
   </div>
   <button id="aopen" class="pick"></button>
   <div id="abilities" class="list">
-    <button data-a="dash" class="on">💨 Рывок</button><button data-a="shield">🛡️ Щит</button><button data-a="heal">❤️ Лечение</button>
+    <button data-a="dash" class="on">💨 Рывок</button>
+    <button data-a="shield">🛡️ Щит</button>
+    <button data-a="heal">❤️ Лечение</button>
   </div>
   <button id="play">⚔️ PvP Арена</button>
   <button id="world">🌍 Открытый мир</button>
@@ -68,9 +73,7 @@ button:disabled{opacity:.5}
     <button id="worldBack">Назад</button>
   </div>
   <button id="gear">⚙️ Настройки</button>
-  <div id="settings">
-    <button id="hitbox"></button>
-  </div>
+  <div id="settings"><button id="hitbox"></button></div>
   <p id="status"></p>
 </div>
 
@@ -102,7 +105,6 @@ button:disabled{opacity:.5}
 <button id="chatbtn" aria-label="Скрыть или показать чат">💬</button>
 <button id="exit" aria-label="Выйти в меню">🚪</button>
 <div id="worldHud">🌿 Открытый мир</div>
-
 <div id="chat">
   <div id="log"></div>
   <form id="form"><input id="text" maxlength="120" placeholder="Сообщение" autocomplete="off"><button>➤</button></form>
@@ -116,1016 +118,647 @@ let ws, me, players = {}, stick = null, dx = 0, dy = 0;
 let lastSend = 0, sx, sy, prev = 0, dashEnd = 0, dashReady = 0;
 let gameMode = "menu";
 
-function resize(){
-  cv.width = innerWidth;
-  cv.height = innerHeight;
-}
-addEventListener("resize", resize);
-resize();
+function resize(){cv.width=innerWidth;cv.height=innerHeight}
+addEventListener("resize",resize);resize();
 
-let weapon = "sword", ability = "dash", arrows = [], bombs = [];
-
-const SAVE_KEY = "shariki_save_v1";
+let weapon="sword",ability="dash",arrows=[],bombs=[];
+const SAVE_KEY="shariki_save_v1";
 
 function loadSave(){
-  try{
-    return JSON.parse(localStorage.getItem(SAVE_KEY)) || {};
-  }catch{
-    return {};
-  }
+  try{return JSON.parse(localStorage.getItem(SAVE_KEY))||{}}
+  catch{return {}}
 }
-
-let saveData = loadSave();
+let saveData=loadSave();
 
 if(!saveData.world){
-  saveData.world = {
-    level:1,
-    xp:0,
-    coins:0,
-    health:100,
-    position:{x:1000,y:1000},
-    checkpoint:{x:1000,y:1000},
-    inventory:[],
-    completedQuests:[],
-    discoveredLocations:[]
+  saveData.world={
+    level:1,xp:0,coins:0,health:100,
+    position:{x:350,y:500},
+    checkpoint:{x:350,y:500},
+    inventory:[],completedQuests:[],discoveredLocations:[]
   };
 }
-
 function saveGame(){
-  try{
-    localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
-  }catch(e){
-    console.error("Не удалось сохранить игру", e);
-  }
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(saveData))}
+  catch(e){console.error("Не удалось сохранить игру",e)}
 }
-
 function saveWorld(){
-  if(gameMode !== "offline" || !me) return;
-  saveData.world.position = {
-    x:Math.round(me.x),
-    y:Math.round(me.y)
-  };
-  saveData.world.health = me.hp;
+  if(gameMode!=="offline"||!me)return;
+  saveData.world.position={x:Math.round(me.x),y:Math.round(me.y)};
+  saveData.world.health=me.hp;
   saveGame();
 }
-
 function saveSettings(){
-  saveData.settings = {
-    name:$("name").value,
-    weapon,
-    ability
-  };
+  saveData.settings={name:$("name").value,weapon,ability};
   saveGame();
 }
 
 if(saveData.settings){
-  $("name").value = saveData.settings.name || "";
-  weapon = saveData.settings.weapon || "sword";
-  ability = saveData.settings.ability || "dash";
-
-  document.querySelectorAll("[data-w]").forEach(b =>
-    b.classList.toggle("on", b.dataset.w === weapon)
-  );
-  document.querySelectorAll("[data-a]").forEach(b =>
-    b.classList.toggle("on", b.dataset.a === ability)
-  );
+  $("name").value=saveData.settings.name||"";
+  weapon=saveData.settings.weapon||"sword";
+  ability=saveData.settings.ability||"dash";
+  document.querySelectorAll("[data-w]").forEach(b=>b.classList.toggle("on",b.dataset.w===weapon));
+  document.querySelectorAll("[data-a]").forEach(b=>b.classList.toggle("on",b.dataset.a===ability));
 }
 
-let mouse = null, dashX = 0, dashY = 0;
-const keys = new Set();
-const SKILL_CD = {dash:2000,shield:8000,heal:10000};
-const ICON = {dash:"💨",shield:"🛡️",heal:"❤️"};
-const label = id => document.querySelector(`#${id} .on`).textContent;
+let mouse=null,dashX=0,dashY=0;
+const keys=new Set();
+const SKILL_CD={dash:2000,shield:8000,heal:10000};
+const ICON={dash:"💨",shield:"🛡️",heal:"❤️"};
+const label=id=>document.querySelector(`#${id} .on`).textContent;
 
 function drawPicks(){
-  $("wopen").textContent = "Оружие: " + label("weapons");
-  $("aopen").textContent = "Способность: " + label("abilities");
-  $("hit").textContent = label("weapons").split(" ")[0];
+  $("wopen").textContent="Оружие: "+label("weapons");
+  $("aopen").textContent="Способность: "+label("abilities");
+  $("hit").textContent=label("weapons").split(" ")[0];
 }
 drawPicks();
 
 function openList(id){
-  for(const l of ["weapons","abilities","settings"]){
-    $(l).classList.toggle("open", l === id && !$(l).classList.contains("open"));
-  }
+  for(const l of ["weapons","abilities","settings"])
+    $(l).classList.toggle("open",l===id&&!$(l).classList.contains("open"));
 }
-
-$("wopen").onclick = () => openList("weapons");
-$("aopen").onclick = () => openList("abilities");
+$("wopen").onclick=()=>openList("weapons");
+$("aopen").onclick=()=>openList("abilities");
 
 for(const b of document.querySelectorAll("#menu .list button")){
-  b.onclick = () => {
-    if(b.dataset.w) weapon = b.dataset.w;
-    else ability = b.dataset.a;
-
+  b.onclick=()=>{
+    if(b.dataset.w)weapon=b.dataset.w;
+    else ability=b.dataset.a;
     b.parentNode.querySelector(".on").classList.remove("on");
     b.classList.add("on");
     b.parentNode.classList.remove("open");
-    drawPicks();
-    saveSettings();
+    drawPicks();saveSettings();
   };
 }
+$("name").addEventListener("change",saveSettings);
 
-$("name").addEventListener("change", saveSettings);
-
-let showHitbox = false, showChat = true;
-
-try{
-  showHitbox = localStorage.getItem("hitbox") === "1";
-}catch{}
-
+let showHitbox=false,showChat=true;
+try{showHitbox=localStorage.getItem("hitbox")==="1"}catch{}
 function drawSetting(){
-  $("hitbox").textContent = "Хитбоксы: " + (showHitbox ? "вкл" : "выкл");
-  $("hitbox").classList.toggle("on", showHitbox);
+  $("hitbox").textContent="Хитбоксы: "+(showHitbox?"вкл":"выкл");
+  $("hitbox").classList.toggle("on",showHitbox);
 }
 drawSetting();
 
-$("gear").onclick = () => openList("settings");
-
-$("hitbox").onclick = () => {
-  showHitbox = !showHitbox;
-  drawSetting();
-  try{
-    localStorage.setItem("hitbox", showHitbox ? "1" : "0");
-  }catch{}
+$("gear").onclick=()=>openList("settings");
+$("hitbox").onclick=()=>{
+  showHitbox=!showHitbox;drawSetting();
+  try{localStorage.setItem("hitbox",showHitbox?"1":"0")}catch{}
 };
-
-$("chatbtn").onclick = () => {
-  showChat = !showChat;
-  $("chat").style.display = showChat ? "block" : "none";
-  $("chatbtn").classList.toggle("off", !showChat);
-  $("log").scrollTop = $("log").scrollHeight;
+$("chatbtn").onclick=()=>{
+  showChat=!showChat;
+  $("chat").style.display=showChat?"block":"none";
+  $("chatbtn").classList.toggle("off",!showChat);
+  $("log").scrollTop=$("log").scrollHeight;
 };
+$("help").onclick=()=>$("info").classList.add("open");
+$("close").onclick=()=>$("info").classList.remove("open");
 
-$("help").onclick = () => $("info").classList.add("open");
-$("close").onclick = () => $("info").classList.remove("open");
-
-const add = p => players[p.id] = {...p,tx:p.x,ty:p.y,lx:0,ly:1};
+const add=p=>players[p.id]={...p,tx:p.x,ty:p.y,lx:0,ly:1};
 
 function hideGameUI(){
-  $("chat").style.display = "none";
-  $("hit").style.display = "none";
-  $("dash").style.display = "none";
-  $("chatbtn").style.display = "none";
-  $("exit").style.display = "none";
-  $("worldHud").style.display = "none";
+  $("chat").style.display="none";
+  $("hit").style.display="none";
+  $("dash").style.display="none";
+  $("chatbtn").style.display="none";
+  $("exit").style.display="none";
+  $("worldHud").style.display="none";
+}
+function toMenu(message){
+  if(gameMode==="offline")saveWorld();
+  me=null;players={};arrows=[];bombs=[];stick=null;dx=dy=0;
+  gameMode="menu";
+  $("menu").style.display="flex";hideGameUI();
+  $("play").disabled=false;$("status").textContent=message||"";
+  keys.clear();mouse=null;dashEnd=dashReady=0;
 }
 
-function toMenu(text){
-  if(gameMode === "offline") saveWorld();
-
-  me = null;
-  players = {};
-  arrows = [];
-  bombs = [];
-  stick = null;
-  dx = dy = 0;
-  gameMode = "menu";
-
-  $("menu").style.display = "flex";
-  hideGameUI();
-  $("play").disabled = false;
-  $("status").textContent = text || "";
-  keys.clear();
-  mouse = null;
-  dashEnd = dashReady = 0;
-}
-
-$("play").onclick = () => {
-  $("play").disabled = true;
-  $("status").textContent = "Подключаюсь…";
-  gameMode = "pvp";
-
-  let full = false;
-  ws = new WebSocket(location.origin.replace("http","ws") + "/ws");
-
-  ws.onopen = () => {
+$("play").onclick=()=>{
+  $("play").disabled=true;
+  $("status").textContent="Подключаюсь…";
+  gameMode="pvp";
+  let full=false;
+  ws=new WebSocket(location.origin.replace("http","ws")+"/ws");
+  ws.onopen=()=>{
     saveSettings();
-    ws.send(JSON.stringify({
-      t:"join",
-      name:$("name").value,
-      w:weapon,
-      ab:ability
-    }));
+    ws.send(JSON.stringify({t:"join",name:$("name").value,w:weapon,ab:ability}));
   };
-
-  ws.onclose = () => toMenu(
-    full ? "Комната занята: уже 7 игроков" : "Нет связи. Нажми «PvP Арена» ещё раз"
-  );
-
-  ws.onmessage = e => {
-    const m = JSON.parse(e.data);
-    if(m.t === "full") full = true;
-
-    if(m.t === "hi"){
-      players = {};
-      m.list.forEach(add);
-      me = players[m.id];
-      $("menu").style.display = "none";
-      $("chat").style.display = showChat ? "block" : "none";
-      $("hit").style.display = $("dash").style.display =
-      $("chatbtn").style.display = $("exit").style.display = "block";
-      $("log").textContent = "";
+  ws.onclose=()=>toMenu(full?"Комната занята: уже 7 игроков":"Нет связи. Нажми «PvP Арена» ещё раз");
+  ws.onmessage=e=>{
+    const m=JSON.parse(e.data);
+    if(m.t==="full")full=true;
+    if(m.t==="hi"){
+      players={};m.list.forEach(add);me=players[m.id];
+      $("menu").style.display="none";
+      $("chat").style.display=showChat?"block":"none";
+      $("hit").style.display=$("dash").style.display=$("chatbtn").style.display=$("exit").style.display="block";
+      $("log").textContent="";
     }
-
-    if(m.t === "add") add(m.p);
-    if(m.t === "del") delete players[m.id];
-
-    const q = players[m.id];
-
-    if(m.t === "move" && q){
-      q.tx = m.x;
-      q.ty = m.y;
+    if(m.t==="add")add(m.p);
+    if(m.t==="del")delete players[m.id];
+    const q=players[m.id];
+    if(m.t==="move"&&q){q.tx=m.x;q.ty=m.y}
+    if(m.t==="swing"&&q){q.a=m.a;q.swing=performance.now()}
+    if(m.t==="hp"&&q){
+      if(m.hp<q.hp)q.hurt=performance.now();
+      if(m.hp>q.hp)q.healed=performance.now();
+      q.hp=m.hp;
+      if(q===me&&!q.hp)leaveGame("Тебя убил "+m.by);
     }
-
-    if(m.t === "swing" && q){
-      q.a = m.a;
-      q.swing = performance.now();
+    if(m.t==="skill"&&q){
+      if(m.ab==="shield")q.guard=performance.now()+2000;
+      if(q===me)dashReady=performance.now()+SKILL_CD[m.ab];
     }
-
-    if(m.t === "hp" && q){
-      if(m.hp < q.hp) q.hurt = performance.now();
-      if(m.hp > q.hp) q.healed = performance.now();
-      q.hp = m.hp;
-      if(q === me && !q.hp) leaveGame("Тебя убил " + m.by);
-    }
-
-    if(m.t === "skill" && q){
-      if(m.ab === "shield") q.guard = performance.now() + 2000;
-      if(q === me) dashReady = performance.now() + SKILL_CD[m.ab];
-    }
-
-    if(m.t === "arrow") arrows.push({
-      x:m.x,y:m.y,a:m.a,t:performance.now()
-    });
-
-    if(m.t === "stop"){
-      const now = performance.now();
-      const off = r => Math.hypot(
-        r.x + Math.cos(r.a) * (now-r.t) * .6 - m.x,
-        r.y + Math.sin(r.a) * (now-r.t) * .6 - m.y
-      );
+    if(m.t==="arrow")arrows.push({x:m.x,y:m.y,a:m.a,t:performance.now()});
+    if(m.t==="stop"){
+      const now=performance.now();
+      const off=r=>Math.hypot(r.x+Math.cos(r.a)*(now-r.t)*.6-m.x,r.y+Math.sin(r.a)*(now-r.t)*.6-m.y);
       if(arrows.length){
-        let best = 0;
-        arrows.forEach((r,i) => {
-          if(off(r) < off(arrows[best])) best = i;
-        });
+        let best=0;
+        arrows.forEach((r,i)=>{if(off(r)<off(arrows[best]))best=i});
         arrows.splice(best,1);
       }
     }
-
-    if(m.t === "bomb") bombs.push({
-      x:m.x,y:m.y,t:performance.now()
-    });
-
-    if(m.t === "chat"){
-      const line = document.createElement("div");
-      const who = document.createElement("b");
-      who.textContent = m.sys ? "" : (m.name || "Шарик") + ": ";
-      if(m.color) who.style.color = m.color;
+    if(m.t==="bomb")bombs.push({x:m.x,y:m.y,t:performance.now()});
+    if(m.t==="chat"){
+      const line=document.createElement("div"),who=document.createElement("b");
+      who.textContent=m.sys?"":(m.name||"Шарик")+": ";
+      if(m.color)who.style.color=m.color;
       line.append(who,document.createTextNode(m.text));
-      $("log").append(line);
-      $("log").scrollTop = $("log").scrollHeight;
+      $("log").append(line);$("log").scrollTop=$("log").scrollHeight;
     }
   };
 };
 
 function attack(){
-  if(!me || me.hp <= 0 || !ws || ws.readyState !== 1) return;
-  ws.send(JSON.stringify({
-    t:"attack",
-    a:Math.atan2(me.ly,me.lx)
-  }));
+  if(!me||me.hp<=0||!ws||ws.readyState!==1)return;
+  ws.send(JSON.stringify({t:"attack",a:Math.atan2(me.ly,me.lx)}));
 }
+$("hit").onpointerdown=e=>{e.preventDefault();attack()};
 
-$("hit").onpointerdown = e => {
-  e.preventDefault();
-  attack();
-};
-
-function leaveGame(text){
-  if(gameMode === "offline"){
-    saveWorld();
-    exitOffline();
-    return;
-  }
-
+function leaveGame(message){
+  if(gameMode==="offline"){saveWorld();exitOffline();return}
   if(ws){
-    ws.onopen = ws.onmessage = ws.onclose = null;
-    ws.close();
-    ws = null;
+    ws.onopen=ws.onmessage=ws.onclose=null;
+    ws.close();ws=null;
   }
-  toMenu(text);
+  toMenu(message);
 }
+$("exit").onclick=()=>leaveGame("");
 
-$("exit").onclick = () => leaveGame("");
-
-addEventListener("pagehide", () => {
-  if(gameMode === "offline") saveWorld();
-  else if(ws) leaveGame("");
+addEventListener("pagehide",()=>{
+  if(gameMode==="offline")saveWorld();
+  else if(ws)leaveGame("");
 });
-
-document.addEventListener("visibilitychange", () => {
-  if(document.hidden && gameMode === "offline") saveWorld();
-  else if(document.hidden && ws) leaveGame("Ты вышел из игры");
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden&&gameMode==="offline")saveWorld();
+  else if(document.hidden&&ws)leaveGame("Ты вышел из игры");
 });
-
-setInterval(() => {
-  if(me && gameMode === "pvp" && ws && ws.readyState === 1){
-    ws.send('{"t":"ping"}');
-  }
+setInterval(()=>{
+  if(me&&gameMode==="pvp"&&ws&&ws.readyState===1)ws.send('{"t":"ping"}');
 },2000);
 
 function useSkill(){
-  const now = performance.now();
-  if(!me || me.hp <= 0 || now < dashReady) return;
-
-  if(gameMode === "offline"){
-    if(ability === "dash"){
-      const d = Math.hypot(dx,dy);
-      dashX = d ? dx/d : me.lx;
-      dashY = d ? dy/d : me.ly;
-      dashEnd = now + 180;
+  const now=performance.now();
+  if(!me||me.hp<=0||now<dashReady)return;
+  if(gameMode==="offline"){
+    if(ability==="dash"){
+      const d=Math.hypot(dx,dy);
+      dashX=d?dx/d:me.lx;dashY=d?dy/d:me.ly;
+      dashEnd=now+180;
     }
-    dashReady = now + SKILL_CD[ability];
+    dashReady=now+SKILL_CD[ability];return;
+  }
+  if(ability!=="dash"){
+    if(ws&&ws.readyState===1)ws.send('{"t":"skill"}');
     return;
   }
-
-  if(ability !== "dash"){
-    if(ws && ws.readyState === 1) ws.send('{"t":"skill"}');
-    return;
-  }
-
-  const d = Math.hypot(dx,dy);
-  dashX = d ? dx/d : me.lx;
-  dashY = d ? dy/d : me.ly;
-  dashEnd = now + 180;
-  dashReady = now + SKILL_CD.dash;
+  const d=Math.hypot(dx,dy);
+  dashX=d?dx/d:me.lx;dashY=d?dy/d:me.ly;
+  dashEnd=now+180;dashReady=now+SKILL_CD.dash;
 }
+$("dash").onpointerdown=e=>{e.preventDefault();useSkill()};
 
-$("dash").onpointerdown = e => {
-  e.preventDefault();
-  useSkill();
-};
-
-const MOVE = {
+const MOVE={
   KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],
   ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]
 };
-
 function keyMove(){
-  let x = 0,y = 0;
-  for(const k of keys){
-    x += MOVE[k][0];
-    y += MOVE[k][1];
-  }
-  x = Math.sign(x);
-  y = Math.sign(y);
-  const d = Math.hypot(x,y) || 1;
-  dx = x/d;
-  dy = y/d;
+  let x=0,y=0;
+  for(const k of keys){x+=MOVE[k][0];y+=MOVE[k][1]}
+  x=Math.sign(x);y=Math.sign(y);
+  const d=Math.hypot(x,y)||1;dx=x/d;dy=y/d;
 }
-
-addEventListener("keydown",e => {
-  if(!me) return;
-  if(e.target === $("text")){
-    if(e.code === "Escape") $("text").blur();
+addEventListener("keydown",e=>{
+  if(!me)return;
+  if(e.target===$("text")){
+    if(e.code==="Escape")$("text").blur();
     return;
   }
   if(MOVE[e.code]){
-    e.preventDefault();
-    keys.add(e.code);
-    keyMove();
-  }else if(e.code === "Space"){
-    e.preventDefault();
-    if(gameMode === "pvp") attack();
-  }else if(["ShiftLeft","ShiftRight","KeyE"].includes(e.code)){
-    useSkill();
-  }else if(e.code === "Enter" && gameMode === "pvp"){
-    e.preventDefault();
-    if(!showChat) $("chatbtn").click();
-    $("text").focus();
+    e.preventDefault();keys.add(e.code);keyMove();
+  }else if(e.code==="Space"){
+    e.preventDefault();if(gameMode==="pvp")attack();
+  }else if(["ShiftLeft","ShiftRight","KeyE"].includes(e.code))useSkill();
+  else if(e.code==="Enter"&&gameMode==="pvp"){
+    e.preventDefault();if(!showChat)$("chatbtn").click();$("text").focus();
   }
 });
-
-addEventListener("keyup",e => {
-  if(keys.delete(e.code)) keyMove();
-});
-
-function dropKeys(){
-  keys.clear();
-  keyMove();
-}
+addEventListener("keyup",e=>{if(keys.delete(e.code))keyMove()});
+function dropKeys(){keys.clear();keyMove()}
 addEventListener("blur",dropKeys);
 $("text").addEventListener("focus",dropKeys);
 
-addEventListener("pointermove",e => {
-  if(e.pointerType === "mouse") mouse = {x:e.clientX,y:e.clientY};
+addEventListener("pointermove",e=>{
+  if(e.pointerType==="mouse")mouse={x:e.clientX,y:e.clientY};
 });
-
-addEventListener("pointerdown",e => {
-  if(e.pointerType !== "mouse") mouse = null;
+addEventListener("pointerdown",e=>{
+  if(e.pointerType!=="mouse")mouse=null;
 });
-
-$("form").onsubmit = e => {
+$("form").onsubmit=e=>{
   e.preventDefault();
-  const text = $("text").value.trim();
-  if(text && ws && ws.readyState === 1){
-    ws.send(JSON.stringify({t:"chat",text}));
-  }
-  $("text").value = "";
-  $("text").blur();
+  const message=$("text").value.trim();
+  if(message&&ws&&ws.readyState===1)ws.send(JSON.stringify({t:"chat",text:message}));
+  $("text").value="";$("text").blur();
 };
 
-cv.onpointerdown = e => {
-  if(e.pointerType === "mouse"){
-    if(e.button === 0){
-      e.preventDefault();
-      $("text").blur();
-      mouse = {x:e.clientX,y:e.clientY};
-      aim();
-      if(gameMode === "pvp") attack();
+cv.onpointerdown=e=>{
+  if(e.pointerType==="mouse"){
+    if(e.button===0){
+      e.preventDefault();$("text").blur();
+      mouse={x:e.clientX,y:e.clientY};aim();
+      if(gameMode==="pvp")attack();
     }
     return;
   }
   if(!stick){
-    stick = {id:e.pointerId,x:e.clientX,y:e.clientY};
+    stick={id:e.pointerId,x:e.clientX,y:e.clientY};
     cv.setPointerCapture(e.pointerId);
   }
 };
-
-function aim(){
-  if(!me || !mouse) return;
-  const x = mouse.x-cv.width/2;
-  const y = mouse.y-cv.height/2;
-  const d = Math.hypot(x,y);
-  if(d > 1){
-    me.lx = x/d;
-    me.ly = y/d;
-  }
-}
-
-cv.onpointermove = e => {
-  if(!stick || e.pointerId !== stick.id) return;
-  const x = e.clientX-stick.x;
-  const y = e.clientY-stick.y;
-  const k = Math.max(50,Math.hypot(x,y));
-  dx = x/k;
-  dy = y/k;
+cv.onpointermove=e=>{
+  if(!stick||e.pointerId!==stick.id)return;
+  const x=e.clientX-stick.x,y=e.clientY-stick.y;
+  const k=Math.max(50,Math.hypot(x,y));
+  dx=x/k;dy=y/k;
 };
-
-cv.onpointerup = cv.onpointercancel = e => {
-  if(stick && e.pointerId === stick.id){
-    stick = null;
-    dx = dy = 0;
-  }
+cv.onpointerup=cv.onpointercancel=e=>{
+  if(stick&&e.pointerId===stick.id){stick=null;dx=dy=0}
 };
 
 function circle(x,y,r,color){
-  g.fillStyle = color;
-  g.beginPath();
-  g.arc(x,y,r,0,Math.PI*2);
-  g.fill();
+  g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
 }
-
 function zone(x,y,a,w,color){
-  g.save();
-  g.translate(x,y);
-  g.rotate(a);
-  g.fillStyle = color;
-  g.strokeStyle = "#fff9";
-  g.lineWidth = 2;
-  g.beginPath();
-
-  if(w === "sword"){
-    g.moveTo(0,0);
-    g.arc(0,0,95,-1.2,1.2);
-    g.closePath();
-  }else if(w === "spear"){
-    g.moveTo(0,0);
-    g.arc(0,0,140,-.35,.35);
-    g.closePath();
-  }else if(w === "bow"){
-    g.arc(30,0,32,Math.PI/2,-Math.PI/2);
-    g.arc(540,0,32,-Math.PI/2,Math.PI/2);
-    g.closePath();
-  }else{
-    g.arc(180,0,115,0,Math.PI*2);
-  }
-
-  g.fill();
-  g.stroke();
-  g.restore();
+  g.save();g.translate(x,y);g.rotate(a);
+  g.fillStyle=color;g.strokeStyle="#fff9";g.lineWidth=2;g.beginPath();
+  if(w==="sword"){g.moveTo(0,0);g.arc(0,0,95,-1.2,1.2);g.closePath()}
+  else if(w==="spear"){g.moveTo(0,0);g.arc(0,0,140,-.35,.35);g.closePath()}
+  else if(w==="bow"){g.arc(30,0,32,Math.PI/2,-Math.PI/2);g.arc(540,0,32,-Math.PI/2,Math.PI/2);g.closePath()}
+  else g.arc(180,0,115,0,Math.PI*2);
+  g.fill();g.stroke();g.restore();
 }
 
-let seed = 7;
-const rnd = () => (seed = seed*16807%2147483647)/2147483647;
-
-const stones = Array.from({length:110},() => ({
-  x:20+rnd()*(SIZE-40),
-  y:20+rnd()*(SIZE-40),
-  r:4+rnd()*10,
-  a:rnd()*3
+let seed=7;
+const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
+const stones=Array.from({length:110},()=>({
+  x:20+rnd()*(SIZE-40),y:20+rnd()*(SIZE-40),
+  r:4+rnd()*10,a:rnd()*3
 }));
 
-const paths = [
+// Дороги — отдельно от воды и мостов.
+const paths=[
   [0,700,500,600,1000,1000,1500,1400,2000,1250],
   [800,0,650,500,1000,1000,1350,1500,1150,2000]
 ];
 
-function ground(ox,oy){
-  g.lineCap = "round";
-
+function drawRoads(ox,oy){
+  g.lineCap="round";
   for(const [color,width] of [["#a8894f",74],["#c2a366",62]]){
-    g.strokeStyle = color;
-    g.lineWidth = width;
+    g.strokeStyle=color;g.lineWidth=width;
     for(const [a,b,c,d,e,f,h,i,j,k] of paths){
-      g.beginPath();
-      g.moveTo(ox+a,oy+b);
+      g.beginPath();g.moveTo(ox+a,oy+b);
       g.quadraticCurveTo(ox+c,oy+d,ox+e,oy+f);
       g.quadraticCurveTo(ox+h,oy+i,ox+j,oy+k);
       g.stroke();
     }
   }
+  g.lineCap="butt";
+}
 
-  g.lineCap = "butt";
-
+function drawStones(ox,oy){
   for(const s of stones){
     for(const [color,shift,size] of [
-      ["#0003",3,1],
-      ["#8d949a",0,1],
-      ["#b5bcc2",-2,.55]
+      ["#0003",3,1],["#8d949a",0,1],["#b5bcc2",-2,.55]
     ]){
-      g.fillStyle = color;
-      g.beginPath();
-      g.ellipse(
-        ox+s.x+shift,
-        oy+s.y+shift,
-        s.r*size,
-        s.r*size*.7,
-        s.a,0,Math.PI*2
-      );
+      g.fillStyle=color;g.beginPath();
+      g.ellipse(ox+s.x+shift,oy+s.y+shift,s.r*size,s.r*size*.7,s.a,0,Math.PI*2);
       g.fill();
     }
   }
 }
 
-/* Река, озеро и деревня */
-function drawWorld(ox,oy){
-  // Озеро
-  g.fillStyle = "#397f9a";
-  g.beginPath();
-  g.ellipse(ox+1550,oy+430,230,150,-.2,0,Math.PI*2);
-  g.fill();
+// Река задана теми же кривыми, что и её рисунок.
+function bezierPoint(p0,p1,p2,p3,t){
+  const u=1-t;
+  return {
+    x:u*u*u*p0.x+3*u*u*t*p1.x+3*u*t*t*p2.x+t*t*t*p3.x,
+    y:u*u*u*p0.y+3*u*u*t*p1.y+3*u*t*t*p2.y+t*t*t*p3.y
+  };
+}
+const riverPoints=[];
+function buildRiverPoints(){
+  riverPoints.length=0;
+  const curves=[
+    [{x:80,y:1800},{x:500,y:1550},{x:250,y:1250},{x:800,y:1050}],
+    [{x:800,y:1050},{x:1200,y:900},{x:1150,y:650},{x:1900,y:150}]
+  ];
+  for(const c of curves){
+    for(let i=0;i<=60;i++)riverPoints.push(bezierPoint(c[0],c[1],c[2],c[3],i/60));
+  }
+}
+buildRiverPoints();
 
-  g.strokeStyle = "#8fc6bd";
-  g.lineWidth = 9;
-  g.beginPath();
-  g.ellipse(ox+1550,oy+430,230,150,-.2,0,Math.PI*2);
-  g.stroke();
+const bridges=[
+  {x:600,y:1300,a:-.55,length:220,width:66},
+  {x:1160,y:820,a:-.4,length:220,width:66}
+];
+
+function pointSegmentDistance(px,py,a,b){
+  const vx=b.x-a.x,vy=b.y-a.y;
+  const len=vx*vx+vy*vy;
+  const t=len?Math.max(0,Math.min(1,((px-a.x)*vx+(py-a.y)*vy)/len)):0;
+  return Math.hypot(px-(a.x+t*vx),py-(a.y+t*vy));
+}
+function nearRiver(x,y){
+  for(let i=1;i<riverPoints.length;i++){
+    if(pointSegmentDistance(x,y,riverPoints[i-1],riverPoints[i])<49)return true;
+  }
+  return false;
+}
+function insideBridge(x,y){
+  for(const b of bridges){
+    const rx=x-b.x,ry=y-b.y;
+    const lx=rx*Math.cos(b.a)+ry*Math.sin(b.a);
+    const ly=-rx*Math.sin(b.a)+ry*Math.cos(b.a);
+    if(Math.abs(lx)<b.length/2-R+5&&Math.abs(ly)<b.width/2+R)return true;
+  }
+  return false;
+}
+function insideLake(x,y){
+  const cx=1550,cy=430,rx=230,ry=150,a=-.2;
+  const px=x-cx,py=y-cy;
+  const lx=px*Math.cos(a)+py*Math.sin(a);
+  const ly=-px*Math.sin(a)+py*Math.cos(a);
+  return (lx*lx)/(rx*rx)+(ly*ly)/(ry*ry)<1.12;
+}
+function isWalkable(x,y){
+  if(x<R||y<R||x>SIZE-R||y>SIZE-R)return false;
+  if(insideBridge(x,y))return true;
+  if(nearRiver(x,y)||insideLake(x,y))return false;
+  return true;
+}
+function movePlayer(x,y){
+  // Проверяем оси отдельно: можно скользить вдоль берега.
+  if(isWalkable(x,me.y))me.x=x;
+  if(isWalkable(me.x,y))me.y=y;
+}
+
+// Вода рисуется поверх земли и дорог.
+function drawWater(ox,oy){
+  // Озеро
+  g.fillStyle="#397f9a";
+  g.beginPath();g.ellipse(ox+1550,oy+430,230,150,-.2,0,Math.PI*2);g.fill();
+  g.strokeStyle="#8fc6bd";g.lineWidth=9;
+  g.beginPath();g.ellipse(ox+1550,oy+430,230,150,-.2,0,Math.PI*2);g.stroke();
 
   // Река
-  g.lineCap = "round";
-  g.strokeStyle = "#286f91";
-  g.lineWidth = 105;
-  g.beginPath();
-  g.moveTo(ox+80,oy+1800);
-  g.bezierCurveTo(
-    ox+500,oy+1550,
-    ox+250,oy+1250,
-    ox+800,oy+1050
-  );
-  g.bezierCurveTo(
-    ox+1200,oy+900,
-    ox+1150,oy+650,
-    ox+1900,oy+150
-  );
+  g.lineCap="round";
+  g.strokeStyle="#286f91";g.lineWidth=105;
+  g.beginPath();g.moveTo(ox+80,oy+1800);
+  g.bezierCurveTo(ox+500,oy+1550,ox+250,oy+1250,ox+800,oy+1050);
+  g.bezierCurveTo(ox+1200,oy+900,ox+1150,oy+650,ox+1900,oy+150);
   g.stroke();
+  g.strokeStyle="#64a9bd";g.lineWidth=82;g.stroke();
+  g.lineCap="butt";
+}
 
-  g.strokeStyle = "#64a9bd";
-  g.lineWidth = 82;
-  g.stroke();
-
-  g.lineCap = "butt";
-
-  // Мосты
-  for(const [x,y,a] of [[610,1280,-.55],[1160,820,-.4]]){
-    g.save();
-    g.translate(ox+x,oy+y);
-    g.rotate(a);
-    g.fillStyle = "#60452b";
-    g.fillRect(-75,-18,150,36);
-    g.strokeStyle = "#d5b77a";
-    g.lineWidth = 5;
-    g.strokeRect(-75,-18,150,36);
-    for(let i=-55;i<=55;i+=22){
-      g.beginPath();
-      g.moveTo(i,-17);
-      g.lineTo(i,17);
-      g.stroke();
+// Мосты располагаются поверх реки.
+function drawBridges(ox,oy){
+  for(const b of bridges){
+    g.save();g.translate(ox+b.x,oy+b.y);g.rotate(b.a);
+    g.fillStyle="#60452b";
+    g.fillRect(-b.length/2,-b.width/2,b.length,b.width);
+    g.strokeStyle="#d5b77a";g.lineWidth=7;
+    g.strokeRect(-b.length/2,-b.width/2,b.length,b.width);
+    g.strokeStyle="#c7a46b";g.lineWidth=5;
+    for(let x=-b.length/2+18;x<b.length/2;x+=25){
+      g.beginPath();g.moveTo(x,-b.width/2+3);g.lineTo(x,b.width/2-3);g.stroke();
     }
     g.restore();
   }
+}
 
-  // Деревня
-  const houses = [
+// Деревня находится на суше, в стороне от дороги и реки.
+const VILLAGE={x:350,y:500};
+function drawVillage(ox,oy){
+  const houses=[
     [-100,-80],[0,-110],[105,-65],
     [-120,45],[-10,60],[100,70]
   ];
-
   for(const [hx,hy] of houses){
-    const x = ox+1000+hx;
-    const y = oy+1000+hy;
-
-    g.fillStyle = "#0003";
-    g.fillRect(x-35,y-20,74,60);
-
-    g.fillStyle = "#d9c18c";
-    g.fillRect(x-38,y-28,76,58);
-
-    g.fillStyle = "#81452e";
-    g.beginPath();
-    g.moveTo(x-48,y-28);
-    g.lineTo(x,y-65);
-    g.lineTo(x+48,y-28);
-    g.closePath();
-    g.fill();
-
-    g.fillStyle = "#60432b";
-    g.fillRect(x-9,y-4,18,32);
-
-    g.fillStyle = "#8fd3e8";
-    g.fillRect(x-28,y-16,13,13);
-    g.fillRect(x+15,y-16,13,13);
+    const x=ox+VILLAGE.x+hx,y=oy+VILLAGE.y+hy;
+    g.fillStyle="#0003";g.fillRect(x-35,y-20,74,60);
+    g.fillStyle="#d9c18c";g.fillRect(x-38,y-28,76,58);
+    g.fillStyle="#81452e";
+    g.beginPath();g.moveTo(x-48,y-28);g.lineTo(x,y-65);g.lineTo(x+48,y-28);g.closePath();g.fill();
+    g.fillStyle="#60432b";g.fillRect(x-9,y-4,18,32);
+    g.fillStyle="#8fd3e8";g.fillRect(x-28,y-16,13,13);g.fillRect(x+15,y-16,13,13);
   }
 
-  // Колодец в центре деревни
-  circle(ox+1000,oy+1000,23,"#6b4c31");
-  circle(ox+1000,oy+1000,15,"#5b9ab0");
-  g.strokeStyle = "#e5d0a1";
-  g.lineWidth = 5;
-  g.beginPath();
-  g.arc(ox+1000,oy+1000,23,0,Math.PI*2);
-  g.stroke();
+  // Колодец
+  circle(ox+VILLAGE.x,oy+VILLAGE.y,23,"#6b4c31");
+  circle(ox+VILLAGE.x,oy+VILLAGE.y,15,"#5b9ab0");
+  g.strokeStyle="#e5d0a1";g.lineWidth=5;
+  g.beginPath();g.arc(ox+VILLAGE.x,oy+VILLAGE.y,23,0,Math.PI*2);g.stroke();
 
-  // Указатель деревни
-  g.fillStyle = "#fff";
-  g.font = "bold 22px system-ui";
-  g.textAlign = "center";
-  g.fillText("Деревня",ox+1000,oy+880);
+  g.fillStyle="#fff";g.font="bold 22px system-ui";g.textAlign="center";
+  g.fillText("Деревня",ox+VILLAGE.x,oy+VILLAGE.y-125);
+}
+
+function drawWorld(ox,oy){
+  drawWater(ox,oy);
+  drawBridges(ox,oy);
+  drawVillage(ox,oy);
 }
 
 function startOffline(){
   saveSettings();
+  const pos=saveData.world.position||VILLAGE;
+  let px=Math.max(R,Math.min(SIZE-R,pos.x));
+  let py=Math.max(R,Math.min(SIZE-R,pos.y));
+  // Старые сохранения могли находиться прямо в реке.
+  if(!isWalkable(px,py)){px=VILLAGE.x;py=VILLAGE.y}
 
-  const pos = saveData.world.position || {x:1000,y:1000};
-
-  gameMode = "offline";
-  players = {};
-  arrows = [];
-  bombs = [];
-
-  me = {
-    id:"offline-player",
-    name:$("name").value.trim() || "Игрок",
-    x:Math.max(R,Math.min(SIZE-R,pos.x)),
-    y:Math.max(R,Math.min(SIZE-R,pos.y)),
-    tx:pos.x,
-    ty:pos.y,
-    hp:100,
-    color:"#3b82f6",
-    w:"sword",
-    lx:0,
-    ly:1,
-    guard:0,
-    hurt:0,
-    healed:0
+  gameMode="offline";players={};arrows=[];bombs=[];
+  me={
+    id:"offline-player",name:$("name").value.trim()||"Игрок",
+    x:px,y:py,tx:px,ty:py,hp:saveData.world.health||100,
+    color:"#3b82f6",w:"sword",lx:0,ly:1,guard:0,hurt:0,healed:0
   };
-
-  players[me.id] = me;
-
-  stick = null;
-  dx = dy = 0;
-  mouse = null;
-  dashEnd = dashReady = 0;
-  keys.clear();
-
-  $("menu").style.display = "none";
-  hideGameUI();
-  $("exit").style.display = "block";
-  $("worldHud").style.display = "block";
+  players[me.id]=me;
+  stick=null;dx=dy=0;mouse=null;dashEnd=dashReady=0;keys.clear();
+  $("menu").style.display="none";hideGameUI();
+  $("exit").style.display="block";$("worldHud").style.display="block";
 }
 
 function exitOffline(){
-  saveWorld();
-  me = null;
-  players = {};
-  stick = null;
-  dx = dy = 0;
-  keys.clear();
-  mouse = null;
-  gameMode = "menu";
-
-  $("menu").style.display = "flex";
-  hideGameUI();
-
-  // Вернуться в меню выбора режима
-  showWorldMenu();
+  saveWorld();me=null;players={};stick=null;dx=dy=0;keys.clear();mouse=null;
+  gameMode="menu";$("menu").style.display="flex";hideGameUI();showWorldMenu();
 }
-
 function showWorldMenu(){
-  const menuItems = [
-    "name","wopen","aopen","weapons","abilities",
-    "play","gear","settings","status"
-  ];
-
-  for(const id of menuItems) $(id).style.display = "none";
-  $("help").style.display = "none";
-  $("world").style.display = "none";
-  $("worldMenu").style.display = "flex";
-  $("status").textContent = "";
+  const ids=["name","wopen","aopen","weapons","abilities","play","gear","settings","status"];
+  for(const id of ids)$(id).style.display="none";
+  $("help").style.display="none";$("world").style.display="none";
+  $("worldMenu").style.display="flex";$("status").textContent="";
 }
-
-$("world").onclick = showWorldMenu;
-
-$("worldBack").onclick = () => {
-  $("worldMenu").style.display = "none";
-
-  for(const id of ["name","wopen","aopen","play","gear"]){
-    $(id).style.display = "";
-  }
-
-  $("help").style.display = "";
-  $("world").style.display = "";
-  $("status").style.display = "";
+$("world").onclick=showWorldMenu;
+$("worldBack").onclick=()=>{
+  $("worldMenu").style.display="none";
+  for(const id of ["name","wopen","aopen","play","gear"])$(id).style.display="";
+  $("help").style.display="";$("world").style.display="";$("status").style.display="";
 };
+$("onlineWorld").onclick=()=>$("status").textContent="Онлайн-открытый мир добавим следующим этапом.";
+$("offlineWorld").onclick=startOffline;
 
-$("onlineWorld").onclick = () => {
-  $("status").textContent = "Онлайн-открытый мир добавим следующим этапом.";
-};
-
-$("offlineWorld").onclick = startOffline;
+function aim(){
+  if(!me||!mouse)return;
+  const x=mouse.x-cv.width/2,y=mouse.y-cv.height/2,d=Math.hypot(x,y);
+  if(d>1){me.lx=x/d;me.ly=y/d}
+}
 
 function frame(t){
   requestAnimationFrame(frame);
+  const dt=Math.min((t-prev)/1000,.05);prev=t;
+  g.fillStyle="#24511f";g.fillRect(0,0,cv.width,cv.height);
+  if(!me)return;
 
-  const dt = Math.min((t-prev)/1000,.05);
-  prev = t;
-
-  g.fillStyle = "#24511f";
-  g.fillRect(0,0,cv.width,cv.height);
-
-  if(!me) return;
-
-  if(me.hp > 0 && (dx || dy)){
-    me.x = Math.max(0,Math.min(SIZE,me.x+dx*220*dt));
-    me.y = Math.max(0,Math.min(SIZE,me.y+dy*220*dt));
+  if(me.hp>0&&(dx||dy)){
+    const nx=me.x+dx*220*dt,ny=me.y+dy*220*dt;
+    if(gameMode==="offline")movePlayer(nx,ny);
+    else{me.x=Math.max(0,Math.min(SIZE,nx));me.y=Math.max(0,Math.min(SIZE,ny))}
+  }
+  if(t<dashEnd){
+    const nx=me.x+dashX*700*dt,ny=me.y+dashY*700*dt;
+    if(gameMode==="offline")movePlayer(nx,ny);
+    else{me.x=Math.max(0,Math.min(SIZE,nx));me.y=Math.max(0,Math.min(SIZE,ny))}
   }
 
-  if(t < dashEnd){
-    me.x = Math.max(0,Math.min(SIZE,me.x+dashX*700*dt));
-    me.y = Math.max(0,Math.min(SIZE,me.y+dashY*700*dt));
+  if(gameMode==="pvp"){
+    $("dash").style.opacity=t<dashReady?.4:1;
+    const wait=t<dashReady?String(Math.ceil((dashReady-t)/1000)):ICON[ability];
+    if($("dash").textContent!==wait)$("dash").textContent=wait;
   }
-
-  if(gameMode === "pvp"){
-    $("dash").style.opacity = t < dashReady ? .4 : 1;
-    const wait = t < dashReady
-      ? String(Math.ceil((dashReady-t)/1000))
-      : ICON[ability];
-
-    if($("dash").textContent !== wait) $("dash").textContent = wait;
+  if(gameMode==="pvp"&&t-lastSend>100&&(me.x!==sx||me.y!==sy)&&ws&&ws.readyState===1){
+    lastSend=t;sx=me.x;sy=me.y;
+    ws.send(JSON.stringify({t:"move",x:Math.round(sx),y:Math.round(sy)}));
   }
+  if(gameMode==="offline"&&t-lastSend>1000){lastSend=t;saveWorld()}
 
-  if(gameMode === "pvp" &&
-     t-lastSend > 100 &&
-     (me.x !== sx || me.y !== sy) &&
-     ws && ws.readyState === 1){
+  const ox=cv.width/2-me.x,oy=cv.height/2-me.y;
+  g.fillStyle="#5aa845";g.fillRect(ox-R,oy-R,SIZE+R*2,SIZE+R*2);
 
-    lastSend = t;
-    sx = me.x;
-    sy = me.y;
-    ws.send(JSON.stringify({
-      t:"move",
-      x:Math.round(sx),
-      y:Math.round(sy)
-    }));
-  }
-
-  if(gameMode === "offline" && t-lastSend > 1000){
-    lastSend = t;
-    saveWorld();
-  }
-
-  const ox = cv.width/2-me.x;
-  const oy = cv.height/2-me.y;
-
-  g.fillStyle = "#5aa845";
-  g.fillRect(ox-R,oy-R,SIZE+R*2,SIZE+R*2);
-
-  g.strokeStyle = "#478f36";
-  g.lineWidth = 2;
-
+  g.strokeStyle="#478f36";g.lineWidth=2;
   for(let x=30;x<SIZE;x+=90){
     for(let y=30;y<SIZE;y+=90){
-      const px = ox+x+(y*7)%41;
-      const py = oy+y+(x*3)%37;
-      g.beginPath();
-      g.moveTo(px-6,py-8);
-      g.lineTo(px,py);
-      g.lineTo(px+6,py-8);
-      g.stroke();
+      const px=ox+x+(y*7)%41,py=oy+y+(x*3)%37;
+      g.beginPath();g.moveTo(px-6,py-8);g.lineTo(px,py);g.lineTo(px+6,py-8);g.stroke();
     }
   }
 
+  // Правильный порядок слоёв: дороги, вода, мосты, деревня, камни.
+  drawRoads(ox,oy);
   drawWorld(ox,oy);
-  ground(ox,oy);
+  drawStones(ox,oy);
   aim();
 
-  if(showHitbox && me.hp > 0 && gameMode === "pvp"){
-    zone(
-      ox+me.x,
-      oy+me.y,
-      Math.atan2(me.ly,me.lx),
-      me.w,
-      "#ffffff22"
-    );
-  }
+  if(showHitbox&&me.hp>0&&gameMode==="pvp")
+    zone(ox+me.x,oy+me.y,Math.atan2(me.ly,me.lx),me.w,"#ffffff22");
 
   for(const p of Object.values(players)){
-    const mx = p === me ? dx : p.tx-p.x;
-    const my = p === me ? dy : p.ty-p.y;
-    const d = Math.hypot(mx,my);
+    const mx=p===me?dx:p.tx-p.x,my=p===me?dy:p.ty-p.y,d=Math.hypot(mx,my);
+    if(d>.1&&!(p===me&&mouse)){p.lx=mx/d;p.ly=my/d}
+    if(p!==me){const k=Math.min(1,dt*12);p.x+=mx*k;p.y+=my*k}
+    const x=ox+p.x,y=oy+p.y;
+    if(p.hp<=0)continue;
+    const age=t-(p.swing||-999),swinging=age<200;
+    let a=swinging?p.a:Math.atan2(p.ly,p.lx)+(p.w==="sword"?.7:0);
+    if(swinging&&p.w==="sword")a+=-1.2+age/200*2.4;
+    if(showHitbox&&swinging&&gameMode==="pvp")zone(x,y,p.a,p.w,"#ff000044");
 
-    if(d > .1 && !(p === me && mouse)){
-      p.lx = mx/d;
-      p.ly = my/d;
-    }
+    g.save();g.translate(x,y);g.rotate(a);
+    if(p.w==="sword"){
+      g.fillStyle="#7a4a21";g.fillRect(R-2,-3,14,6);
+      g.fillStyle="#ffd43b";g.fillRect(R+12,-10,5,20);
+      g.fillStyle="#e9ecef";g.beginPath();
+      g.moveTo(R+17,-5);g.lineTo(R+48,-4);g.lineTo(R+58,0);g.lineTo(R+48,4);g.lineTo(R+17,5);g.fill();
+    }else if(p.w==="spear"){
+      const push=swinging?Math.sin(age/200*Math.PI)*40:0;
+      g.translate(push,0);g.fillStyle="#7a4a21";g.fillRect(0,-3,85,6);
+      g.fillStyle="#e9ecef";g.beginPath();g.moveTo(85,-9);g.lineTo(108,0);g.lineTo(85,9);g.fill();
+    }else if(p.w==="bow"){
+      g.strokeStyle="#7a4a21";g.lineWidth=5;g.beginPath();g.arc(R-6,0,22,-1.3,1.3);g.stroke();
+      g.strokeStyle="#fff";g.lineWidth=1;g.beginPath();g.moveTo(R,-21);g.lineTo(R,21);g.stroke();
+    }else{circle(R+12,0,10,"#222");circle(R+20,-8,3,"#ffa94d")}
+    g.restore();circle(x,y,R,p.color);
 
-    if(p !== me){
-      const k = Math.min(1,dt*12);
-      p.x += mx*k;
-      p.y += my*k;
-    }
-
-    const x = ox+p.x;
-    const y = oy+p.y;
-    if(p.hp <= 0) continue;
-
-    const age = t-(p.swing || -999);
-    const swinging = age < 200;
-    let a = swinging
-      ? p.a
-      : Math.atan2(p.ly,p.lx)+(p.w === "sword" ? .7 : 0);
-
-    if(swinging && p.w === "sword"){
-      a += -1.2+age/200*2.4;
-    }
-
-    if(showHitbox && swinging && gameMode === "pvp"){
-      zone(x,y,p.a,p.w,"#ff000044");
-    }
-
-    g.save();
-    g.translate(x,y);
-    g.rotate(a);
-
-    if(p.w === "sword"){
-      g.fillStyle = "#7a4a21";
-      g.fillRect(R-2,-3,14,6);
-      g.fillStyle = "#ffd43b";
-      g.fillRect(R+12,-10,5,20);
-      g.fillStyle = "#e9ecef";
-      g.beginPath();
-      g.moveTo(R+17,-5);
-      g.lineTo(R+48,-4);
-      g.lineTo(R+58,0);
-      g.lineTo(R+48,4);
-      g.lineTo(R+17,5);
-      g.fill();
-    }else if(p.w === "spear"){
-      const push = swinging ? Math.sin(age/200*Math.PI)*40 : 0;
-      g.translate(push,0);
-      g.fillStyle = "#7a4a21";
-      g.fillRect(0,-3,85,6);
-      g.fillStyle = "#e9ecef";
-      g.beginPath();
-      g.moveTo(85,-9);
-      g.lineTo(108,0);
-      g.lineTo(85,9);
-      g.fill();
-    }else if(p.w === "bow"){
-      g.strokeStyle = "#7a4a21";
-      g.lineWidth = 5;
-      g.beginPath();
-      g.arc(R-6,0,22,-1.3,1.3);
-      g.stroke();
-      g.strokeStyle = "#fff";
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(R,-21);
-      g.lineTo(R,21);
-      g.stroke();
-    }else{
-      circle(R+12,0,10,"#222");
-      circle(R+20,-8,3,"#ffa94d");
-    }
-
-    g.restore();
-    circle(x,y,R,p.color);
-
-    const red = p.hurt
-      ? Math.max(0,1-(t-p.hurt)/2000)
-      : 0;
-
+    const red=p.hurt?Math.max(0,1-(t-p.hurt)/2000):0;
     if(red){
       circle(x,y,R,`rgba(255,0,0,${red*.8})`);
-      g.strokeStyle = `rgba(255,40,40,${red})`;
-      g.lineWidth = 4;
-      g.beginPath();
-      g.arc(x,y,R+3,0,Math.PI*2);
-      g.stroke();
+      g.strokeStyle=`rgba(255,40,40,${red})`;g.lineWidth=4;
+      g.beginPath();g.arc(x,y,R+3,0,Math.PI*2);g.stroke();
     }
-
-    if(t-p.healed < 800){
-      g.strokeStyle = "#8ce99a";
-      g.lineWidth = 5;
-      g.beginPath();
-      g.arc(x,y,R+4+(t-p.healed)/60,0,Math.PI*2);
-      g.stroke();
+    if(t-p.healed<800){
+      g.strokeStyle="#8ce99a";g.lineWidth=5;g.beginPath();
+      g.arc(x,y,R+4+(t-p.healed)/60,0,Math.PI*2);g.stroke();
     }
-
-    if(t < p.guard){
-      circle(x,y,R+12,"#4dabf755");
-      g.strokeStyle = "#a5d8ff";
-      g.lineWidth = 3;
-      g.beginPath();
-      g.arc(x,y,R+12,0,Math.PI*2);
-      g.stroke();
+    if(t<p.guard){
+      circle(x,y,R+12,"#4dabf755");g.strokeStyle="#a5d8ff";g.lineWidth=3;
+      g.beginPath();g.arc(x,y,R+12,0,Math.PI*2);g.stroke();
     }
-
     for(const side of [-9,9]){
       circle(x+side,y-5,7,"#fff");
-      circle(
-        x+side+p.lx*3,
-        y-5+p.ly*3,
-        3.5,
-        "#000"
-      );
+      circle(x+side+p.lx*3,y-5+p.ly*3,3.5,"#000");
     }
-
-    if(gameMode === "pvp"){
-      g.fillStyle = "#fff";
-      g.font = "bold 14px system-ui";
-      g.textAlign = "center";
-      g.fillText(p.name,x,y-R-18);
-      g.fillStyle = "#400";
-      g.fillRect(x-25,y-R-13,50,7);
-      g.fillStyle = "#f03e3e";
-      g.fillRect(x-25,y-R-13,p.hp/2,7);
+    if(gameMode==="pvp"){
+      g.fillStyle="#fff";g.font="bold 14px system-ui";g.textAlign="center";
+      g.fillText(p.name,x,y-R-18);g.fillStyle="#400";g.fillRect(x-25,y-R-13,50,7);
+      g.fillStyle="#f03e3e";g.fillRect(x-25,y-R-13,p.hp/2,7);
     }
   }
 
-  arrows = arrows.filter(r => t-r.t < 900);
+  arrows=arrows.filter(r=>t-r.t<900);
   for(const r of arrows){
-    const d = (t-r.t)*.6;
-    g.save();
-    g.translate(
-      ox+r.x+Math.cos(r.a)*d,
-      oy+r.y+Math.sin(r.a)*d
-    );
-    g.rotate(r.a);
-    g.fillStyle = "#5c3a17";
-    g.fillRect(-28,-2,28,4);
-    g.fillStyle = "#e9ecef";
-    g.beginPath();
-    g.moveTo(0,-6);
-    g.lineTo(12,0);
-    g.lineTo(0,6);
-    g.fill();
+    const d=(t-r.t)*.6;
+    g.save();g.translate(ox+r.x+Math.cos(r.a)*d,oy+r.y+Math.sin(r.a)*d);g.rotate(r.a);
+    g.fillStyle="#5c3a17";g.fillRect(-28,-2,28,4);
+    g.fillStyle="#e9ecef";g.beginPath();g.moveTo(0,-6);g.lineTo(12,0);g.lineTo(0,6);g.fill();
     g.restore();
   }
-
-  bombs = bombs.filter(b => t-b.t < 1500);
+  bombs=bombs.filter(b=>t-b.t<1500);
   for(const b of bombs){
-    const x = ox+b.x;
-    const y = oy+b.y;
-    if(t-b.t < 1200){
+    const x=ox+b.x,y=oy+b.y;
+    if(t-b.t<1200){
       circle(x,y,115,"#ff000022");
-      circle(
-        x,y,14,
-        Math.floor((t-b.t)/150)%2 ? "#e03131" : "#222"
-      );
-    }else{
-      circle(x,y,115,"#ff922bbb");
-    }
+      circle(x,y,14,Math.floor((t-b.t)/150)%2?"#e03131":"#222");
+    }else circle(x,y,115,"#ff922bbb");
   }
-
   if(stick){
     circle(stick.x,stick.y,50,"#fff3");
     circle(stick.x+dx*40,stick.y+dy*40,22,"#fff8");
   }
 }
-
 requestAnimationFrame(frame);
 </script>
 </body>
