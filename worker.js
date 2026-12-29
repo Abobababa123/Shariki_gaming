@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 const MAX = 7, SIZE = 2000;
 const CD = { sword: 500, spear: 800, bow: 900, bomb: 2500 };
+const SKILL_CD = { dash: 2000, shield: 8000, heal: 10000 };
 
 export default {
   fetch(req, env) {
@@ -37,7 +38,8 @@ export class Room extends DurableObject {
         name: String(m.name || "").trim().slice(0, 12) || "Шарик",
         color: `hsl(${Math.floor(Math.random() * 360)} 80% 55%)`,
         x: 900 + Math.random() * 200, y: 900 + Math.random() * 200,
-        hp: 100, hit: 0, w: Object.hasOwn(CD, m.w) ? m.w : "sword", seen: Date.now()
+        hp: 100, hit: 0, w: Object.hasOwn(CD, m.w) ? m.w : "sword", seen: Date.now(),
+        ab: Object.hasOwn(SKILL_CD, m.ab) ? m.ab : "dash", used: 0, shield: 0
       };
       ws.serializeAttachment(p);
       this.ctx.storage.setAlarm(Date.now() + 5000);
@@ -48,7 +50,17 @@ export class Room extends DurableObject {
     }
     p.seen = Date.now();
     ws.serializeAttachment(p);
-    if (m.t === "attack" && Number.isFinite(m.a)) {
+    if (m.t === "skill") {
+      // рывок целиком работает в index.html, здесь только щит и лечение
+      if (p.hp <= 0 || p.ab === "dash" || Date.now() - p.used < SKILL_CD[p.ab]) return;
+      if (p.ab === "heal" && p.hp >= 100) return;
+      p.used = Date.now();
+      if (p.ab === "shield") p.shield = Date.now() + 2000;
+      else p.hp = Math.min(100, p.hp + 30);
+      ws.serializeAttachment(p);
+      this.send({ t: "skill", id: p.id, ab: p.ab });
+      if (p.ab === "heal") this.send({ t: "hp", id: p.id, hp: p.hp });
+    } else if (m.t === "attack" && Number.isFinite(m.a)) {
       if (p.hp <= 0 || Date.now() - p.hit < CD[p.w]) return;
       p.hit = Date.now();
       ws.serializeAttachment(p);
@@ -78,6 +90,7 @@ export class Room extends DurableObject {
       const q = w.deserializeAttachment();
       if (q.hp <= 0 || !test(q)) continue;
       count++;
+      if (q.shield > Date.now()) continue;
       q.hp = Math.max(0, q.hp - dmg);
       w.serializeAttachment(q);
       this.send({ t: "hp", id: q.id, hp: q.hp, by: p.name });
