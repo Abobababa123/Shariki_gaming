@@ -83,6 +83,7 @@ $("play").onclick = () => {
     if (m.t === "add") add(m.p);
     if (m.t === "del") delete players[m.id];
     const q = players[m.id];
+    if (m.t === "move" && q) { q.tx = m.x; q.ty = m.y; }
     if (m.t === "swing" && q) { q.a = m.a; q.swing = performance.now(); }
     if (m.t === "hp" && q) {
       q.hp = m.hp;
