@@ -1,1146 +1,715 @@
 
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Шарики — Открытый мир</title>
-
 <style>
-*{
-  box-sizing:border-box;
-  margin:0;
-  padding:0;
-}
-
-html,body{
-  width:100%;
-  height:100%;
-  overflow:hidden;
-  position:fixed;
-  inset:0;
-  font-family:system-ui,sans-serif;
-  background:#579b43;
-  touch-action:none;
-}
-
-canvas{
-  display:block;
-  width:100%;
-  height:100%;
-  touch-action:none;
-}
-
-#top{
-  position:fixed;
-  top:10px;
-  left:10px;
-  right:10px;
-  display:flex;
-  justify-content:space-between;
-  align-items:flex-start;
-  pointer-events:none;
-}
-
-.panel{
-  background:#17251ddd;
-  color:white;
-  padding:10px 14px;
-  border-radius:12px;
-  box-shadow:0 3px 12px #0005;
-  font-size:13px;
-}
-
-#location{
-  font-size:16px;
-  font-weight:bold;
-}
-
-#back{
-  pointer-events:auto;
-  border:0;
-  border-radius:12px;
-  background:#f1c644;
-  color:#30250c;
-  font-weight:bold;
-  padding:12px 15px;
-  font-size:14px;
-}
-
-#minimap{
-  position:fixed;
-  right:10px;
-  top:75px;
-  width:145px;
-  height:100px;
-  border:3px solid #fff;
-  border-radius:9px;
-  background:#356e32;
-  opacity:.95;
-}
-
-#controls{
-  position:fixed;
-  bottom:20px;
-  left:20px;
-  width:145px;
-  height:145px;
-  border-radius:50%;
-  background:#0003;
-  border:2px solid #ffffff55;
-  touch-action:none;
-}
-
-#stick{
-  position:absolute;
-  width:58px;
-  height:58px;
-  border-radius:50%;
-  left:41px;
-  top:41px;
-  background:#ffffffaa;
-  border:2px solid #fff;
-  pointer-events:none;
-}
-
-#help{
-  position:fixed;
-  bottom:15px;
-  right:12px;
-  color:white;
-  background:#17251dcc;
-  padding:10px;
-  border-radius:10px;
-  font-size:12px;
-  max-width:160px;
-  text-align:center;
-}
-
-#message{
-  position:fixed;
-  top:65px;
-  left:50%;
-  transform:translateX(-50%);
-  background:#17251ddd;
-  color:white;
-  padding:9px 16px;
-  border-radius:12px;
-  font-size:13px;
-  opacity:0;
-  transition:opacity .2s;
-  pointer-events:none;
-  text-align:center;
-  white-space:nowrap;
-}
-
-@media(pointer:fine){
-  #controls{opacity:.35}
-}
+*{box-sizing:border-box;margin:0}
+body{overflow:hidden;background:#5aa845;font-family:system-ui,sans-serif;position:fixed;inset:0;touch-action:none}
+canvas{display:block;touch-action:none}
+button{font:16px system-ui;border:0;border-radius:12px;padding:12px;background:#ffd43b;font-weight:700}
+#top{position:fixed;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.panel{background:#17251ddd;color:white;padding:10px 14px;border-radius:12px;box-shadow:0 3px 12px #0005;font-size:14px}
+#location{font-size:16px;font-weight:bold}
+#back{pointer-events:auto;padding:11px 14px}
+#minimap{position:fixed;right:8px;top:70px;width:145px;height:100px;border:3px solid #fff;border-radius:9px;background:#356e32;opacity:.95}
+#controls{position:fixed;bottom:20px;left:20px;width:145px;height:145px;border-radius:50%;background:#0003;border:2px solid #ffffff55;touch-action:none}
+#stick{position:absolute;width:58px;height:58px;border-radius:50%;left:41px;top:41px;background:#ffffffaa;border:2px solid #fff;pointer-events:none}
+#help{position:fixed;bottom:15px;right:12px;color:white;background:#17251dcc;padding:10px;border-radius:10px;font-size:12px;max-width:160px;text-align:center}
+#message{position:fixed;top:65px;left:50%;transform:translateX(-50%);background:#17251ddd;color:white;padding:9px 16px;border-radius:12px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;white-space:nowrap}
+@media(pointer:fine){#controls{opacity:.35}}
 </style>
 </head>
-
 <body>
 
-<canvas id="game"></canvas>
+<canvas id="c"></canvas>
 
 <div id="top">
   <div class="panel">
     <div id="location">🏡 Деревня</div>
-    <div id="coords">Координаты: 0, 0</div>
   </div>
   <button id="back">← Меню</button>
 </div>
 
 <canvas id="minimap" width="520" height="360"></canvas>
 
-<div id="controls">
-  <div id="stick"></div>
-</div>
+<div id="controls"><div id="stick"></div></div>
 
-<div id="help">
-  WASD или джойстик<br>
-  Исследуй мир!
-</div>
-
+<div id="help">WASD или джойстик<br>Исследуй мир!</div>
 <div id="message"></div>
 
 <script>
 "use strict";
 
-// ========================================
-// ОСНОВНЫЕ НАСТРОЙКИ
-// ========================================
+const $=id=>document.getElementById(id);
+const cv=$("c"),g=cv.getContext("2d");
+const mini=$("minimap"),mg=mini.getContext("2d");
 
-const canvas=document.getElementById("game");
-const ctx=canvas.getContext("2d");
-
-const mini=document.getElementById("minimap");
-const mg=mini.getContext("2d");
-
-const WORLD={
-  width:5200,
-  height:3600
-};
-
-const RIVER={
-  x:2700,
-  width:260
-};
-
-const BRIDGE={
-  x:RIVER.x-20,
-  y:1800,
-  width:RIVER.width+40,
-  height:145
-};
+const WORLD={w:5200,h:3600};
+const RIVER={x:2700,w:260};
+const BRIDGE={x:2680,y:1800,w:300,h:145};
 
 let camera={x:0,y:0};
-
 let player={
-  x:1050,
-  y:1800,
-  radius:20,
-  speed:245,
-  color:"#35a9db",
-  name:"Игрок"
+  x:1050,y:1800,r:24,speed:220,
+  color:"#3498db",name:"Игрок",
+  lx:0,ly:1
 };
 
-let keys={};
-let joystick={
-  active:false,
-  x:0,
-  y:0,
-  pointer:null
-};
-
-let lastTime=0;
-let messageTimer=null;
-
-let houses=[];
-let trees=[];
-let rocks=[];
-let bushes=[];
-let paths=[];
-
-let forestArea={
-  x:3000,
-  y:0,
-  width:2200,
-  height:3600
-};
-
-// ========================================
-// ПОЛУЧЕНИЕ ИМЕНИ И ЦВЕТА ИГРОКА
-// ========================================
-
-try{
-  const savedName=localStorage.getItem("shariki_nickname");
-  if(savedName)player.name=savedName;
-}catch(e){}
-
-// ========================================
-// РАЗМЕР ЭКРАНА
-// ========================================
-
-function resize(){
-  canvas.width=innerWidth*devicePixelRatio;
-  canvas.height=innerHeight*devicePixelRatio;
-
-  ctx.setTransform(
-    devicePixelRatio,0,0,
-    devicePixelRatio,0,0
-  );
-}
-
-addEventListener("resize",resize);
-resize();
-
-// ========================================
-// ГЕНЕРАТОР СЛУЧАЙНЫХ ЧИСЕЛ
-// ========================================
-
+let keys=new Set();
+let joy={active:false,x:0,y:0,id:null};
+let last=0;
+let messageTimer;
+let trees=[],rocks=[],bushes=[],houses=[],paths=[],bandits=[];
 let seed=123456;
 
 function random(){
   seed=(seed*16807)%2147483647;
   return (seed-1)/2147483646;
 }
+function rand(a,b){return a+random()*(b-a)}
 
-function rand(min,max){
-  return min+random()*(max-min);
+try{
+  const n=localStorage.getItem("shariki_nickname");
+  if(n)player.name=n;
+}catch{}
+
+function resize(){
+  const d=Math.min(devicePixelRatio||1,2);
+  cv.width=Math.floor(innerWidth*d);
+  cv.height=Math.floor(innerHeight*d);
+  cv.style.width=innerWidth+"px";
+  cv.style.height=innerHeight+"px";
+  g.setTransform(d,0,0,d,0,0);
 }
-
-// ========================================
-// СОЗДАНИЕ ДЕРЕВНИ
-// ========================================
+addEventListener("resize",resize);
+resize();
 
 function createVillage(){
-
   houses=[
-    {x:400,y:550,w:190,h:145,color:"#a95c39"},
-    {x:850,y:480,w:180,h:135,color:"#bd7440"},
-    {x:1350,y:650,w:200,h:150,color:"#9e5738"},
-    {x:1850,y:450,w:190,h:145,color:"#bd7440"},
-
-    {x:450,y:1250,w:180,h:140,color:"#b96c3c"},
-    {x:1000,y:1200,w:210,h:155,color:"#995237"},
-    {x:1600,y:1250,w:185,h:145,color:"#bd7440"},
-    {x:2050,y:1350,w:190,h:140,color:"#a95c39"},
-
-    {x:450,y:2300,w:190,h:145,color:"#a95c39"},
-    {x:1000,y:2450,w:200,h:150,color:"#bd7440"},
-    {x:1600,y:2350,w:180,h:140,color:"#9e5738"},
-    {x:2100,y:2450,w:200,h:150,color:"#bd7440"},
-
-    {x:600,y:2950,w:190,h:145,color:"#a95c39"},
-    {x:1500,y:3000,w:190,h:145,color:"#b96c3c"}
+    {x:400,y:550,w:190,h:145,c:"#a95c39"},
+    {x:850,y:480,w:180,h:135,c:"#bd7440"},
+    {x:1350,y:650,w:200,h:150,c:"#9e5738"},
+    {x:1850,y:450,w:190,h:145,c:"#bd7440"},
+    {x:450,y:1250,w:180,h:140,c:"#b96c3c"},
+    {x:1000,y:1200,w:210,h:155,c:"#995237"},
+    {x:1600,y:1250,w:185,h:145,c:"#bd7440"},
+    {x:2050,y:1350,w:190,h:140,c:"#a95c39"},
+    {x:450,y:2300,w:190,h:145,c:"#a95c39"},
+    {x:1000,y:2450,w:200,h:150,c:"#bd7440"},
+    {x:1600,y:2350,w:180,h:140,c:"#9e5738"},
+    {x:2100,y:2450,w:200,h:150,c:"#bd7440"},
+    {x:600,y:2950,w:190,h:145,c:"#a95c39"},
+    {x:1500,y:3000,w:190,h:145,c:"#b96c3c"}
   ];
-
   paths=[
     {x:200,y:1750,w:2300,h:120},
     {x:1100,y:400,w:110,h:2800},
     {x:500,y:1050,w:1800,h:85},
     {x:450,y:2700,w:1800,h:85}
   ];
-
 }
 
-// ========================================
-// СОЗДАНИЕ ЛЕСА
-// ========================================
+function createNature(){
+  trees=[];rocks=[];bushes=[];
 
-function createForest(){
+  // Лес за рекой.
+  for(let i=0;i<370;i++){
+    const x=rand(3050,5100),y=rand(60,3500);
 
-  trees=[];
-  rocks=[];
-  bushes=[];
+    // Оставляем площадку лагеря в правом нижнем углу.
+    if(x>4250&&y>2700)continue;
 
-  // Основные деревья леса
-  for(let i=0;i<330;i++){
+    // Проход от моста.
+    if(y>BRIDGE.y-180&&y<BRIDGE.y+330&&x<3450)continue;
 
-    let x=rand(3050,5100);
-    let y=rand(80,3500);
-
-    // Оставляем свободный коридор возле моста
-    if(
-      x<3250 &&
-      y>BRIDGE.y-220 &&
-      y<BRIDGE.y+300
-    )continue;
-
-    trees.push({
-      x,
-      y,
-      r:rand(22,39),
-      type:Math.floor(rand(0,3))
-    });
+    trees.push({x,y,r:rand(22,39),type:Math.floor(rand(0,3))});
   }
 
-  // Деревья на территории деревни
+  // Деревья возле деревни.
   for(let i=0;i<100;i++){
-
-    const x=rand(100,2500);
-    const y=rand(100,3500);
-
-    let blocked=false;
-
-    for(const h of houses){
-      if(
-        x>h.x-70&&x<h.x+h.w+70&&
-        y>h.y-70&&y<h.y+h.h+70
-      ){
-        blocked=true;
-        break;
-      }
-    }
-
-    if(
-      x>500&&x<2400&&
-      y>1700&&y<1900
-    )blocked=true;
-
-    if(!blocked){
-      trees.push({
-        x,
-        y,
-        r:rand(20,33),
-        type:Math.floor(rand(0,3))
-      });
-    }
+    const x=rand(100,2500),y=rand(100,3500);
+    if(houses.some(h=>x>h.x-65&&x<h.x+h.w+65&&y>h.y-65&&y<h.y+h.h+65))continue;
+    if(x>500&&x<2400&&y>1700&&y<1900)continue;
+    trees.push({x,y,r:rand(20,33),type:Math.floor(rand(0,3))});
   }
 
-  // Камни
-  for(let i=0;i<100;i++){
-    rocks.push({
-      x:rand(100,WORLD.width-100),
-      y:rand(100,WORLD.height-100),
-      r:rand(9,17)
+  for(let i=0;i<110;i++){
+    rocks.push({x:rand(100,WORLD.w-100),y:rand(100,WORLD.h-100),r:rand(5,11)});
+  }
+  for(let i=0;i<180;i++){
+    bushes.push({x:rand(100,WORLD.w-100),y:rand(100,WORLD.h-100),r:rand(9,18)});
+  }
+}
+
+function createBanditCamp(){
+  bandits=[];
+
+  // Ограда лагеря и костёр будут нарисованы отдельно.
+  const positions=[
+    [4510,3050],[4670,3140],[4820,3000],
+    [4930,3230],[4560,3350],[4780,3420]
+  ];
+
+  positions.forEach((p,i)=>{
+    bandits.push({
+      id:i,x:p[0],y:p[1],
+      r:24,speed:85,
+      hp:3,
+      lx:-1,ly:0,
+      attackAt:0,
+      color:"#e03131"
     });
-  }
-
-  // Кусты
-  for(let i=0;i<200;i++){
-    bushes.push({
-      x:rand(100,WORLD.width-100),
-      y:rand(100,WORLD.height-100),
-      r:rand(9,18)
-    });
-  }
-
+  });
 }
 
 createVillage();
-createForest();
+createNature();
+createBanditCamp();
 
-// ========================================
-// ПРОВЕРКА СТОЛКНОВЕНИЙ
-// ========================================
-
-function circleRect(cx,cy,r,rect){
-
-  const px=Math.max(
-    rect.x,
-    Math.min(cx,rect.x+rect.w)
-  );
-
-  const py=Math.max(
-    rect.y,
-    Math.min(cy,rect.y+rect.h)
-  );
-
-  return Math.hypot(cx-px,cy-py)<r;
+function circleRect(x,y,r,h){
+  const px=Math.max(h.x,Math.min(x,h.x+h.w));
+  const py=Math.max(h.y,Math.min(y,h.y+h.h));
+  return Math.hypot(x-px,y-py)<r;
 }
 
 function blocked(x,y){
+  const r=player.r;
 
-  const r=player.radius;
+  if(x<r||y<r||x>WORLD.w-r||y>WORLD.h-r)return true;
 
-  // Границы мира
-  if(
-    x<r||
-    y<r||
-    x>WORLD.width-r||
-    y>WORLD.height-r
-  )return true;
-
-  // Река: проход только через мост
   const onBridge=
-    x>BRIDGE.x &&
-    x<BRIDGE.x+BRIDGE.width &&
-    y>BRIDGE.y &&
-    y<BRIDGE.y+BRIDGE.height;
+    x+r>BRIDGE.x&&x-r<BRIDGE.x+BRIDGE.w&&
+    y+r>BRIDGE.y&&y-r<BRIDGE.y+BRIDGE.h;
 
-  if(
-    x>RIVER.x-r &&
-    x<RIVER.x+RIVER.width+r &&
-    !onBridge
-  ){
-    return true;
-  }
+  if(x+r>RIVER.x&&x-r<RIVER.x+RIVER.w&&!onBridge)return true;
 
-  // Дома
-  for(const h of houses){
-    if(circleRect(x,y,r+3,h))return true;
-  }
+  for(const h of houses)if(circleRect(x,y,r+3,h))return true;
 
-  // Деревья
   for(const t of trees){
-    if(Math.hypot(x-t.x,y-t.y)<r+t.r*.65){
-      return true;
-    }
+    if(Math.hypot(x-t.x,y-(t.y+7))<r+t.r*.65)return true;
   }
 
-  // Камни
   for(const rock of rocks){
-    if(
-      Math.hypot(x-rock.x,y-rock.y)<
-      r+rock.r*.7
-    )return true;
+    if(Math.hypot(x-rock.x,y-rock.y)<r+rock.r*.7)return true;
   }
 
   return false;
 }
 
-// ========================================
-// ДВИЖЕНИЕ
-// ========================================
-
 function movePlayer(dx,dy,dt){
+  const d=Math.hypot(dx,dy);
+  if(d<.01)return;
+  dx/=d;dy/=d;
 
-  const length=Math.hypot(dx,dy);
+  const nx=player.x+dx*player.speed*dt;
+  const ny=player.y+dy*player.speed*dt;
 
-  if(length<.01)return;
+  if(!blocked(nx,player.y))player.x=nx;
+  if(!blocked(player.x,ny))player.y=ny;
 
-  dx/=length;
-  dy/=length;
+  player.lx=dx;
+  player.ly=dy;
+}
 
-  const speed=player.speed*dt;
+function updateBandits(dt,time){
+  for(const b of bandits){
+    const dx=player.x-b.x;
+    const dy=player.y-b.y;
+    const d=Math.hypot(dx,dy);
 
-  const nx=player.x+dx*speed;
-  const ny=player.y+dy*speed;
+    // Разбойники замечают игрока неподалёку.
+    if(d<520){
+      b.lx=dx/(d||1);
+      b.ly=dy/(d||1);
 
-  // Раздельные проверки позволяют скользить
-  // вдоль препятствий
-  if(!blocked(nx,player.y)){
-    player.x=nx;
-  }
+      if(d>48){
+        const nx=b.x+b.lx*b.speed*dt;
+        const ny=b.y+b.ly*b.speed*dt;
 
-  if(!blocked(player.x,ny)){
-    player.y=ny;
+        // Не даём разбойникам проходить сквозь реку.
+        const riverBlocked=
+          nx>RIVER.x-20&&nx<RIVER.x+RIVER.w+20&&
+          !(nx>BRIDGE.x&&nx<BRIDGE.x+BRIDGE.w&&
+            ny>BRIDGE.y&&ny<BRIDGE.y+BRIDGE.h);
+
+        if(!riverBlocked){
+          if(!houses.some(h=>circleRect(nx,b.y,b.r,h)))b.x=nx;
+          if(!houses.some(h=>circleRect(b.x,ny,b.r,h)))b.y=ny;
+        }
+      }
+
+      if(d<52&&time>b.attackAt){
+        b.attackAt=time+1100;
+        showMessage("⚔️ Разбойник атакует!");
+      }
+    }
   }
 }
 
-// ========================================
-// КАМЕРА
-// ========================================
-
-function updateCamera(dt){
-
-  const targetX=player.x-innerWidth/2;
-  const targetY=player.y-innerHeight/2;
-
-  const maxX=Math.max(0,WORLD.width-innerWidth);
-  const maxY=Math.max(0,WORLD.height-innerHeight);
-
-  camera.x=Math.max(0,Math.min(maxX,targetX));
-  camera.y=Math.max(0,Math.min(maxY,targetY));
+function updateCamera(){
+  camera.x=Math.max(0,Math.min(WORLD.w-innerWidth,player.x-innerWidth/2));
+  camera.y=Math.max(0,Math.min(WORLD.h-innerHeight,player.y-innerHeight/2));
 }
 
-// ========================================
-// ОТРИСОВКА ЗЕМЛИ
-// ========================================
+function circle(x,y,r,color){
+  g.fillStyle=color;
+  g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+}
 
 function drawGround(){
+  g.fillStyle="#5aa845";
+  g.fillRect(0,0,WORLD.w,WORLD.h);
 
-  ctx.fillStyle="#69ae4d";
-  ctx.fillRect(
-    0,0,
-    WORLD.width,
-    WORLD.height
-  );
+  g.fillStyle="#478f36";
+  const sx=Math.floor(camera.x/90)*90;
+  const sy=Math.floor(camera.y/90)*90;
 
-  // Текстура травы
-  ctx.fillStyle="#559d3e";
-
-  const startX=Math.floor(camera.x/100)*100;
-  const startY=Math.floor(camera.y/100)*100;
-
-  for(let x=startX;x<camera.x+innerWidth+100;x+=100){
-    for(let y=startY;y<camera.y+innerHeight+100;y+=100){
-
-      const px=x+((x*13+y*7)%35);
-      const py=y+((x*3+y*11)%35);
-
-      ctx.beginPath();
-      ctx.ellipse(px,py,4,2,0,0,Math.PI*2);
-      ctx.fill();
+  for(let x=sx;x<camera.x+innerWidth+100;x+=90){
+    for(let y=sy;y<camera.y+innerHeight+100;y+=90){
+      const px=x+(y*7)%41;
+      const py=y+(x*3)%37;
+      g.beginPath();
+      g.moveTo(px-6,py-8);
+      g.lineTo(px,py);
+      g.lineTo(px+6,py-8);
+      g.strokeStyle="#478f36";
+      g.lineWidth=2;
+      g.stroke();
     }
   }
 
-  // Дороги
   for(const p of paths){
-    ctx.fillStyle="#c6a575";
-    ctx.fillRect(p.x,p.y,p.w,p.h);
-
-    ctx.fillStyle="#d8bb8a";
-    ctx.fillRect(p.x,p.y,p.w,8);
+    g.fillStyle="#c6a575";
+    g.fillRect(p.x,p.y,p.w,p.h);
+    g.fillStyle="#d8bb8a";
+    g.fillRect(p.x,p.y,p.w,8);
   }
-
 }
-
-// ========================================
-// РЕКА
-// ========================================
 
 function drawRiver(){
+  g.fillStyle="#286e9b";
+  g.fillRect(RIVER.x,0,RIVER.w,WORLD.h);
 
-  const x=RIVER.x;
-  const w=RIVER.width;
+  g.fillStyle="#d2bd83";
+  g.fillRect(RIVER.x-13,0,13,WORLD.h);
+  g.fillRect(RIVER.x+RIVER.w,0,13,WORLD.h);
 
-  ctx.fillStyle="#286e9b";
-  ctx.fillRect(x,0,w,WORLD.height);
-
-  // Берега
-  ctx.fillStyle="#d2bd83";
-  ctx.fillRect(x-13,0,13,WORLD.height);
-  ctx.fillRect(x+w,0,13,WORLD.height);
-
-  // Вода
-  ctx.fillStyle="#398fbd";
-
-  for(let y=0;y<WORLD.height;y+=65){
-    ctx.beginPath();
-    ctx.moveTo(x+15,y+20);
-    ctx.quadraticCurveTo(
-      x+80,y-5,
-      x+145,y+20
-    );
-    ctx.quadraticCurveTo(
-      x+205,y+45,
-      x+w-15,y+20
-    );
-    ctx.lineWidth=3;
-    ctx.strokeStyle="#a5d9ec66";
-    ctx.stroke();
+  g.strokeStyle="#a5d9ec66";
+  g.lineWidth=3;
+  for(let y=0;y<WORLD.h;y+=65){
+    g.beginPath();
+    g.moveTo(RIVER.x+15,y+20);
+    g.quadraticCurveTo(RIVER.x+80,y-5,RIVER.x+145,y+20);
+    g.quadraticCurveTo(RIVER.x+205,y+45,RIVER.x+RIVER.w-15,y+20);
+    g.stroke();
   }
 
-  // Блики
-  ctx.fillStyle="#b7e5f477";
-
+  g.fillStyle="#b7e5f477";
   for(let i=0;i<45;i++){
-    const y=i*85+30;
-    ctx.fillRect(x+randFixed(i)*170+20,y,25,3);
+    g.fillRect(RIVER.x+((i*73+19)%100)*1.7+20,i*85+30,25,3);
   }
-
 }
-
-function randFixed(i){
-  return ((i*73+19)%100)/100;
-}
-
-// ========================================
-// МОСТ
-// ========================================
 
 function drawBridge(){
-
   const b=BRIDGE;
+  g.fillStyle="#0004";
+  g.fillRect(b.x+5,b.y+8,b.w,b.h);
+  g.fillStyle="#79502f";
+  g.fillRect(b.x,b.y,b.w,b.h);
 
-  // Тень
-  ctx.fillStyle="#0004";
-  ctx.fillRect(b.x+5,b.y+8,b.width,b.height);
-
-  // Деревянная основа
-  ctx.fillStyle="#79502f";
-  ctx.fillRect(b.x,b.y,b.width,b.height);
-
-  ctx.fillStyle="#b77b45";
-
-  for(let x=b.x+5;x<b.x+b.width;x+=35){
-    ctx.fillRect(x,b.y+7,27,b.height-14);
+  for(let x=b.x+5;x<b.x+b.w;x+=35){
+    g.fillStyle="#b77b45";
+    g.fillRect(x,b.y+7,27,b.h-14);
   }
 
-  // Перила
-  ctx.fillStyle="#5b351e";
-  ctx.fillRect(b.x,b.y,b.width,10);
-  ctx.fillRect(b.x,b.y+b.height-10,b.width,10);
+  g.fillStyle="#5b351e";
+  g.fillRect(b.x,b.y,b.w,10);
+  g.fillRect(b.x,b.y+b.h-10,b.w,10);
 
-  // Столбики
-  for(let x=b.x+15;x<b.x+b.width;x+=70){
-    ctx.fillStyle="#d49a5b";
-    ctx.fillRect(x,b.y-5,10,20);
-    ctx.fillRect(x,b.y+b.height-15,10,20);
+  for(let x=b.x+15;x<b.x+b.w;x+=70){
+    g.fillStyle="#d49a5b";
+    g.fillRect(x,b.y-5,10,20);
+    g.fillRect(x,b.y+b.h-15,10,20);
   }
-
 }
-
-// ========================================
-// ДОМА
-// ========================================
 
 function drawHouses(){
-
   for(const h of houses){
+    g.fillStyle="#0003";
+    g.fillRect(h.x+9,h.y+12,h.w,h.h);
 
-    // Тень
-    ctx.fillStyle="#0003";
-    ctx.fillRect(h.x+9,h.y+12,h.w,h.h);
+    g.fillStyle="#e1c49a";
+    g.fillRect(h.x,h.y,h.w,h.h);
 
-    // Стены
-    ctx.fillStyle="#e1c49a";
-    ctx.fillRect(h.x,h.y,h.w,h.h);
+    g.fillStyle=h.c;
+    g.beginPath();
+    g.moveTo(h.x-15,h.y+25);
+    g.lineTo(h.x+h.w/2,h.y-65);
+    g.lineTo(h.x+h.w+15,h.y+25);
+    g.closePath();
+    g.fill();
 
-    // Крыша
-    ctx.fillStyle=h.color;
+    g.fillStyle="#633d25";
+    g.fillRect(h.x+h.w/2-17,h.y+h.h-48,34,48);
 
-    ctx.beginPath();
-    ctx.moveTo(h.x-15,h.y+25);
-    ctx.lineTo(h.x+h.w/2,h.y-65);
-    ctx.lineTo(h.x+h.w+15,h.y+25);
-    ctx.closePath();
-    ctx.fill();
+    g.fillStyle="#8ed8eb";
+    g.fillRect(h.x+25,h.y+45,35,30);
+    g.fillRect(h.x+h.w-60,h.y+45,35,30);
 
-    // Дверь
-    ctx.fillStyle="#633d25";
-    ctx.fillRect(
-      h.x+h.w/2-17,
-      h.y+h.h-48,
-      34,
-      48
-    );
-
-    // Окна
-    ctx.fillStyle="#8ed8eb";
-    ctx.fillRect(h.x+25,h.y+45,35,30);
-    ctx.fillRect(h.x+h.w-60,h.y+45,35,30);
-
-    ctx.strokeStyle="#65482f";
-    ctx.lineWidth=4;
-
-    ctx.strokeRect(h.x+25,h.y+45,35,30);
-    ctx.strokeRect(h.x+h.w-60,h.y+45,35,30);
-
+    g.strokeStyle="#65482f";
+    g.lineWidth=4;
+    g.strokeRect(h.x+25,h.y+45,35,30);
+    g.strokeRect(h.x+h.w-60,h.y+45,35,30);
   }
-
 }
 
-// ========================================
-// ДЕРЕВЬЯ
-// ========================================
+function drawTree(t){
+  g.fillStyle="#704526";
+  g.fillRect(t.x-9,t.y-3,18,35);
 
-function drawTrees(){
+  const colors=["#236b36","#2c7d3e","#19592e"];
 
-  // Сортируем по координате Y,
-  // чтобы персонаж мог проходить за деревьями.
-  const sorted=[...trees].sort((a,b)=>a.y-b.y);
+  g.fillStyle="#0003";
+  g.beginPath();
+  g.arc(t.x+5,t.y+5,t.r,0,Math.PI*2);
+  g.fill();
 
-  for(const t of sorted){
+  g.fillStyle=colors[t.type];
+  g.beginPath();
+  g.arc(t.x,t.y-15,t.r,0,Math.PI*2);
+  g.fill();
 
-    // Ствол
-    ctx.fillStyle="#704526";
-    ctx.fillRect(t.x-9,t.y-3,18,35);
-
-    const colors=[
-      "#236b36",
-      "#2c7d3e",
-      "#19592e"
-    ];
-
-    // Тень
-    ctx.fillStyle="#0003";
-    ctx.beginPath();
-    ctx.arc(t.x+5,t.y+5,t.r,0,Math.PI*2);
-    ctx.fill();
-
-    // Крона
-    ctx.fillStyle=colors[t.type];
-
-    ctx.beginPath();
-    ctx.arc(t.x,t.y-15,t.r,0,Math.PI*2);
-    ctx.fill();
-
-    ctx.fillStyle="#ffffff15";
-    ctx.beginPath();
-    ctx.arc(t.x-t.r*.25,t.y-t.r*.65,t.r*.45,0,Math.PI*2);
-    ctx.fill();
-
-  }
-
+  g.fillStyle="#ffffff18";
+  g.beginPath();
+  g.arc(t.x-t.r*.25,t.y-t.r*.65,t.r*.45,0,Math.PI*2);
+  g.fill();
 }
-
-// ========================================
-// КАМНИ И КУСТЫ
-// ========================================
 
 function drawDecor(){
-
   for(const b of bushes){
-    ctx.fillStyle="#327b36";
-    ctx.beginPath();
-    ctx.arc(b.x,b.y,b.r,0,Math.PI*2);
-    ctx.fill();
-
-    ctx.fillStyle="#4a984a";
-    ctx.beginPath();
-    ctx.arc(b.x-5,b.y-4,b.r*.5,0,Math.PI*2);
-    ctx.fill();
+    g.fillStyle="#327b36";
+    g.beginPath();g.arc(b.x,b.y,b.r,0,Math.PI*2);g.fill();
+    g.fillStyle="#4a984a";
+    g.beginPath();g.arc(b.x-5,b.y-4,b.r*.5,0,Math.PI*2);g.fill();
   }
 
   for(const r of rocks){
-    ctx.fillStyle="#777d76";
-    ctx.beginPath();
-    ctx.ellipse(r.x,r.y,r.r,r.r*.7,0,0,Math.PI*2);
-    ctx.fill();
-
-    ctx.fillStyle="#ffffff44";
-    ctx.beginPath();
-    ctx.ellipse(r.x-r.r*.25,r.y-r.r*.3,r.r*.35,r.r*.2,0,0,Math.PI*2);
-    ctx.fill();
+    g.fillStyle="#0003";
+    g.beginPath();
+    g.ellipse(r.x+3,r.y+3,r.r,r.r*.7,0,0,Math.PI*2);
+    g.fill();
+    g.fillStyle="#8d949a";
+    g.beginPath();
+    g.ellipse(r.x,r.y,r.r,r.r*.7,0,0,Math.PI*2);
+    g.fill();
   }
-
 }
-
-// ========================================
-// ИГРОК
-// ========================================
 
 function drawPlayer(){
+  const x=player.x,y=player.y,r=player.r;
 
-  const x=player.x;
-  const y=player.y;
+  g.fillStyle="#0004";
+  g.beginPath();
+  g.ellipse(x+3,y+8,r,r*.65,0,0,Math.PI*2);
+  g.fill();
 
-  // Тень
-  ctx.fillStyle="#0004";
-  ctx.beginPath();
-  ctx.ellipse(x+3,y+8,player.radius,player.radius*.65,0,0,Math.PI*2);
-  ctx.fill();
+  circle(x,y,r,player.color);
+  circle(x-7,y-8,7,"#ffffff55");
 
-  // Шарик
-  ctx.fillStyle=player.color;
-  ctx.beginPath();
-  ctx.arc(x,y,player.radius,0,Math.PI*2);
-  ctx.fill();
+  for(const side of [-9,9]){
+    circle(x+side,y-5,7,"#fff");
+    circle(x+side+player.lx*3,y-5+player.ly*3,3.5,"#000");
+  }
 
-  // Блик
-  ctx.fillStyle="#ffffff55";
-  ctx.beginPath();
-  ctx.arc(x-7,y-8,7,0,Math.PI*2);
-  ctx.fill();
-
-  // Глаза
-  ctx.fillStyle="white";
-
-  ctx.beginPath();
-  ctx.arc(x-7,y-3,6,0,Math.PI*2);
-  ctx.arc(x+7,y-3,6,0,Math.PI*2);
-  ctx.fill();
-
-  ctx.fillStyle="#17251d";
-
-  ctx.beginPath();
-  ctx.arc(x-6,y-2,3,0,Math.PI*2);
-  ctx.arc(x+8,y-2,3,0,Math.PI*2);
-  ctx.fill();
-
-  // Ник
-  ctx.font="bold 14px system-ui";
-  ctx.textAlign="center";
-  ctx.lineWidth=4;
-  ctx.strokeStyle="#000a";
-  ctx.strokeText(player.name,x,y-player.radius-12);
-  ctx.fillStyle="white";
-  ctx.fillText(player.name,x,y-player.radius-12);
-
+  g.fillStyle="#fff";
+  g.font="bold 14px system-ui";
+  g.textAlign="center";
+  g.lineWidth=4;
+  g.strokeStyle="#000a";
+  g.strokeText(player.name,x,y-r-18);
+  g.fillText(player.name,x,y-r-18);
 }
 
-// ========================================
-// МИНИ-КАРТА
-// ========================================
+function drawBandit(b){
+  const x=b.x,y=b.y,r=b.r;
+  const a=Math.atan2(b.ly,b.lx);
 
-function drawMiniMap(){
+  g.fillStyle="#0004";
+  g.beginPath();
+  g.ellipse(x+3,y+8,r,r*.65,0,0,Math.PI*2);
+  g.fill();
 
+  // Меч разбойника.
+  g.save();
+  g.translate(x,y);
+  g.rotate(a);
+  g.fillStyle="#704321";
+  g.fillRect(r-2,-3,15,6);
+  g.fillStyle="#ffd43b";
+  g.fillRect(r+12,-10,5,20);
+  g.fillStyle="#dce3e8";
+  g.beginPath();
+  g.moveTo(r+17,-5);
+  g.lineTo(r+47,-4);
+  g.lineTo(r+58,0);
+  g.lineTo(r+47,4);
+  g.lineTo(r+17,5);
+  g.fill();
+  g.restore();
+
+  circle(x,y,r,"#e03131");
+  circle(x-7,y-8,7,"#ffffff44");
+
+  // Глаза всегда направлены к игроку.
+  for(const side of [-9,9]){
+    circle(x+side,y-5,7,"#fff");
+    circle(x+side+b.lx*3,y-5+b.ly*3,3.5,"#000");
+  }
+
+  g.fillStyle="#fff";
+  g.font="bold 12px system-ui";
+  g.textAlign="center";
+  g.lineWidth=3;
+  g.strokeStyle="#000";
+  g.strokeText("Разбойник",x,y-r-12);
+  g.fillText("Разбойник",x,y-r-12);
+
+  g.fillStyle="#400";
+  g.fillRect(x-20,y-r-8,40,5);
+  g.fillStyle="#e03131";
+  g.fillRect(x-20,y-r-8,40*(b.hp/3),5);
+}
+
+function drawCamp(){
+  // Ограда лагеря.
+  const x=4400,y=2900,w=650,h=570;
+
+  g.fillStyle="#0003";
+  g.fillRect(x+8,y+10,w,h);
+
+  g.fillStyle="#704321";
+  g.fillRect(x,y,w,13);
+  g.fillRect(x,y+h-13,w,13);
+  g.fillRect(x,y,13,h);
+  g.fillRect(x+w-13,y,13,h);
+
+  for(let px=x+20;px<x+w-10;px+=38){
+    g.fillStyle="#a66b3b";
+    g.fillRect(px,y-8,9,29);
+    g.fillRect(px,y+h-20,9,29);
+  }
+
+  for(let py=y+25;py<y+h-10;py+=38){
+    g.fillStyle="#a66b3b";
+    g.fillRect(x-8,py,29,9);
+    g.fillRect(x+w-20,py,29,9);
+  }
+
+  // Проход в ограде.
+  g.fillStyle="#5aa845";
+  g.fillRect(x+w-20,y+220,40,120);
+
+  // Палатки.
+  for(const p of [[4510,2940],[4830,3310]]){
+    g.fillStyle="#0004";
+    g.beginPath();
+    g.ellipse(p[0]+65,p[1]+65,75,35,0,0,Math.PI*2);
+    g.fill();
+
+    g.fillStyle="#8c5636";
+    g.beginPath();
+    g.moveTo(p[0],p[1]+85);
+    g.lineTo(p[0]+65,p[1]);
+    g.lineTo(p[0]+130,p[1]+85);
+    g.closePath();
+    g.fill();
+
+    g.fillStyle="#54331f";
+    g.beginPath();
+    g.moveTo(p[0]+48,p[1]+85);
+    g.lineTo(p[0]+65,p[1]+45);
+    g.lineTo(p[0]+82,p[1]+85);
+    g.fill();
+  }
+
+  // Костёр.
+  circle(4680,3200,38,"#e67722");
+  circle(4680,3200,25,"#ffb02e");
+  circle(4680,3200,12,"#fff0a0");
+
+  g.strokeStyle="#704321";
+  g.lineWidth=9;
+  g.beginPath();
+  g.moveTo(4645,3200);g.lineTo(4715,3200);
+  g.moveTo(4680,3165);g.lineTo(4680,3235);
+  g.stroke();
+
+  g.fillStyle="#fff";
+  g.font="bold 25px system-ui";
+  g.textAlign="center";
+  g.lineWidth=4;
+  g.strokeStyle="#000";
+  g.strokeText("ЛАГЕРЬ РАЗБОЙНИКОВ",4725,2860);
+  g.fillText("ЛАГЕРЬ РАЗБОЙНИКОВ",4725,2860);
+}
+
+function drawMinimap(){
   mg.clearRect(0,0,520,360);
-
-  mg.fillStyle="#69ae4d";
+  mg.fillStyle="#5aa845";
   mg.fillRect(0,0,520,360);
 
-  // Река
+  mg.fillStyle="#276d35";
+  mg.fillRect(300,0,220,360);
+
   mg.fillStyle="#398fbd";
-  mg.fillRect(
-    RIVER.x/WORLD.width*520,
-    0,
-    RIVER.width/WORLD.width*520,
-    360
-  );
+  mg.fillRect(RIVER.x/WORLD.w*520,0,RIVER.w/WORLD.w*520,360);
 
-  // Мост
   mg.fillStyle="#b77b45";
-  mg.fillRect(
-    BRIDGE.x/WORLD.width*520,
-    BRIDGE.y/WORLD.height*360,
-    BRIDGE.width/WORLD.width*520,
-    BRIDGE.height/WORLD.height*360
-  );
+  mg.fillRect(BRIDGE.x/WORLD.w*520,BRIDGE.y/WORLD.h*360,
+    BRIDGE.w/WORLD.w*520,BRIDGE.h/WORLD.h*360);
 
-  // Деревня
   mg.fillStyle="#d4ae79";
   mg.fillRect(20,30,225,300);
 
-  // Лес
-  mg.fillStyle="#276d35";
-  mg.fillRect(310,0,210,360);
-
-  // Деревья
   mg.fillStyle="#174e28";
-
   for(let i=0;i<trees.length;i+=3){
     const t=trees[i];
-    mg.fillRect(
-      t.x/WORLD.width*520,
-      t.y/WORLD.height*360,
-      3,3
-    );
+    mg.fillRect(t.x/WORLD.w*520,t.y/WORLD.h*360,3,3);
   }
 
-  // Игрок
-  mg.fillStyle="#ffffff";
-  mg.beginPath();
-  mg.arc(
-    player.x/WORLD.width*520,
-    player.y/WORLD.height*360,
-    6,0,Math.PI*2
-  );
-  mg.fill();
+  // Лагерь разбойников.
+  mg.fillStyle="#8c5636";
+  mg.fillRect(4400/WORLD.w*520,2900/WORLD.h*360,
+    650/WORLD.w*520,570/WORLD.h*360);
 
+  mg.fillStyle="#e03131";
+  for(const b of bandits){
+    mg.beginPath();
+    mg.arc(b.x/WORLD.w*520,b.y/WORLD.h*360,3,0,Math.PI*2);
+    mg.fill();
+  }
+
+  mg.fillStyle="#fff";
+  mg.beginPath();
+  mg.arc(player.x/WORLD.w*520,player.y/WORLD.h*360,5,0,Math.PI*2);
+  mg.fill();
   mg.strokeStyle="#000";
   mg.lineWidth=2;
   mg.stroke();
-
 }
-
-// ========================================
-// НАЗВАНИЕ ЛОКАЦИИ
-// ========================================
 
 function updateLocation(){
-
   let name="🌿 Окрестности";
-
-  if(player.x<RIVER.x){
-    name="🏡 Деревня";
-  }
-
-  if(
-    player.x>RIVER.x-50&&
-    player.x<RIVER.x+RIVER.width+50
-  ){
-    name="🌊 Река";
-  }
-
-  if(player.x>RIVER.x+RIVER.width){
-    name="🌲 Лес";
-  }
-
-  document.getElementById("location").textContent=name;
-
-  document.getElementById("coords").textContent=
-    "Координаты: "+
-    Math.round(player.x)+", "+
-    Math.round(player.y);
-
+  if(player.x<RIVER.x)name="🏡 Деревня";
+  else if(player.x<RIVER.x+RIVER.w)name="🌊 Река";
+  else if(player.x>4300&&player.y>2800)name="☠️ Лагерь разбойников";
+  else name="🌲 Лес";
+  $("location").textContent=name;
 }
 
-// ========================================
-// УВЕДОМЛЕНИЯ
-// ========================================
-
-function showMessage(text){
-
-  const el=document.getElementById("message");
-
-  el.textContent=text;
-  el.style.opacity="1";
-
+function showMessage(s){
+  $("message").textContent=s;
+  $("message").style.opacity="1";
   clearTimeout(messageTimer);
-
-  messageTimer=setTimeout(()=>{
-    el.style.opacity="0";
-  },1800);
-
+  messageTimer=setTimeout(()=>$("message").style.opacity="0",1800);
 }
 
-// ========================================
-// ДЖОЙСТИК
-// ========================================
-
-const control=document.getElementById("controls");
-const stick=document.getElementById("stick");
+const control=$("controls"),stick=$("stick");
 
 function updateJoystick(e){
-
-  const rect=control.getBoundingClientRect();
-
-  const cx=rect.left+rect.width/2;
-  const cy=rect.top+rect.height/2;
-
-  let x=e.clientX-cx;
-  let y=e.clientY-cy;
-
-  const max=43;
-  const d=Math.hypot(x,y);
-
-  if(d>max){
-    x=x/d*max;
-    y=y/d*max;
-  }
-
-  joystick.x=x/max;
-  joystick.y=y/max;
-
+  const r=control.getBoundingClientRect();
+  let x=e.clientX-(r.left+r.width/2);
+  let y=e.clientY-(r.top+r.height/2);
+  const d=Math.hypot(x,y),max=43;
+  if(d>max){x=x/d*max;y=y/d*max}
+  joy.x=x/max;joy.y=y/max;
   stick.style.left=(43+x)+"px";
   stick.style.top=(43+y)+"px";
+}
 
+function stopJoystick(){
+  joy.active=false;joy.id=null;joy.x=joy.y=0;
+  stick.style.left="41px";stick.style.top="41px";
 }
 
 control.addEventListener("pointerdown",e=>{
   e.preventDefault();
-
-  joystick.active=true;
-  joystick.pointer=e.pointerId;
-
+  joy.active=true;joy.id=e.pointerId;
   control.setPointerCapture(e.pointerId);
-
   updateJoystick(e);
 });
-
 control.addEventListener("pointermove",e=>{
-  if(
-    joystick.active&&
-    e.pointerId===joystick.pointer
-  ){
-    updateJoystick(e);
-  }
+  if(joy.active&&e.pointerId===joy.id)updateJoystick(e);
 });
-
-function stopJoystick(){
-  joystick.active=false;
-  joystick.pointer=null;
-  joystick.x=0;
-  joystick.y=0;
-
-  stick.style.left="41px";
-  stick.style.top="41px";
-}
-
 control.addEventListener("pointerup",stopJoystick);
 control.addEventListener("pointercancel",stopJoystick);
 
-// ========================================
-// КЛАВИАТУРА
-// ========================================
-
 addEventListener("keydown",e=>{
-
-  if([
-    "KeyW","KeyA","KeyS","KeyD",
-    "ArrowUp","ArrowDown","ArrowLeft","ArrowRight"
-  ].includes(e.code)){
-    e.preventDefault();
-    keys[e.code]=true;
+  if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)){
+    e.preventDefault();keys.add(e.code);
   }
-
 });
+addEventListener("keyup",e=>keys.delete(e.code));
+addEventListener("blur",()=>{keys.clear();stopJoystick()});
 
-addEventListener("keyup",e=>{
-  keys[e.code]=false;
-});
+function direction(){
+  let x=0,y=0;
+  if(keys.has("KeyW")||keys.has("ArrowUp"))y--;
+  if(keys.has("KeyS")||keys.has("ArrowDown"))y++;
+  if(keys.has("KeyA")||keys.has("ArrowLeft"))x--;
+  if(keys.has("KeyD")||keys.has("ArrowRight"))x++;
 
-addEventListener("blur",()=>{
-  keys={};
-  stopJoystick();
-});
-
-function getDirection(){
-
-  let x=0;
-  let y=0;
-
-  if(keys.KeyW||keys.ArrowUp)y--;
-  if(keys.KeyS||keys.ArrowDown)y++;
-  if(keys.KeyA||keys.ArrowLeft)x--;
-  if(keys.KeyD||keys.ArrowRight)x++;
-
-  if(joystick.active){
-    x=joystick.x;
-    y=joystick.y;
-  }
-
+  if(joy.active){x=joy.x;y=joy.y}
   const d=Math.hypot(x,y);
-
-  if(d>1){
-    x/=d;
-    y/=d;
-  }
-
+  if(d>1){x/=d;y/=d}
   return {x,y};
-
 }
 
-// ========================================
-// ГЛАВНЫЙ ЦИКЛ
-// ========================================
+function frame(t){
+  requestAnimationFrame(frame);
+  const dt=Math.min((t-last)/1000,.05);
+  last=t;
 
-function render(time){
+  const d=direction();
+  movePlayer(d.x,d.y,dt);
+  updateBandits(dt,t);
+  updateCamera();
 
-  requestAnimationFrame(render);
+  g.fillStyle="#24511f";
+  g.fillRect(0,0,innerWidth,innerHeight);
 
-  const dt=Math.min(
-    (time-lastTime)/1000,
-    .05
-  );
-
-  lastTime=time;
-
-  const direction=getDirection();
-
-  movePlayer(
-    direction.x,
-    direction.y,
-    dt
-  );
-
-  updateCamera(dt);
-
-  // Мир рисуется относительно камеры
-  ctx.save();
-  ctx.translate(-camera.x,-camera.y);
+  g.save();
+  g.translate(-camera.x,-camera.y);
 
   drawGround();
   drawDecor();
   drawRiver();
   drawBridge();
+  drawCamp();
   drawHouses();
 
-  // Игрок и деревья сортируются по глубине
+  // Сортируем персонажей и деревья по глубине.
   const objects=[
-    ...trees.map(t=>({y:t.y,draw:()=>drawSingleTree(t)})),
+    ...trees.map(o=>({y:o.y,draw:()=>drawTree(o)})),
+    ...bandits.map(o=>({y:o.y,draw:()=>drawBandit(o)})),
     {y:player.y,draw:drawPlayer}
   ];
-
   objects.sort((a,b)=>a.y-b.y);
+  for(const o of objects)o.draw();
 
-  for(const obj of objects){
-    obj.draw();
-  }
+  g.restore();
 
-  ctx.restore();
-
-  drawMiniMap();
+  drawMinimap();
   updateLocation();
-
 }
 
-// Отдельная отрисовка дерева для сортировки
-function drawSingleTree(t){
-
-  ctx.fillStyle="#704526";
-  ctx.fillRect(t.x-9,t.y-3,18,35);
-
-  const colors=["#236b36","#2c7d3e","#19592e"];
-
-  ctx.fillStyle="#0003";
-  ctx.beginPath();
-  ctx.arc(t.x+5,t.y+5,t.r,0,Math.PI*2);
-  ctx.fill();
-
-  ctx.fillStyle=colors[t.type];
-  ctx.beginPath();
-  ctx.arc(t.x,t.y-15,t.r,0,Math.PI*2);
-  ctx.fill();
-
-  ctx.fillStyle="#ffffff15";
-  ctx.beginPath();
-  ctx.arc(t.x-t.r*.25,t.y-t.r*.65,t.r*.45,0,Math.PI*2);
-  ctx.fill();
-
-}
-
-// ========================================
-// ВЫХОД
-// ========================================
-
-document.getElementById("back").onclick=()=>{
-  location.href="index.html";
-};
-
-// ========================================
-// ЗАПУСК
-// ========================================
+$("back").onclick=()=>location.href="index.html";
 
 showMessage("Добро пожаловать в открытый мир!");
-
-requestAnimationFrame(render);
-
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
