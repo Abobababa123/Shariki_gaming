@@ -1,84 +1,335 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Шарики</title>
 <style>
-*{box-sizing:border-box;margin:0}
-body{
-  min-height:100vh;
-  background:#5aa845;
-  font-family:system-ui,sans-serif;
-  color:white;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  padding:20px;
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
-.menu{
-  width:min(360px,100%);
-  min-height:420px;
-  background:#2f6b2a;
-  border:2px solid #ffffff22;
-  border-radius:24px;
-  padding:30px 20px;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  gap:16px;
-  box-shadow:0 12px 35px #0003;
+
+body {
+  min-height: 100vh;
+  background: linear-gradient(145deg, #397c35, #193e27);
+  color: white;
+  font-family: system-ui, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
 }
-h1{font-size:42px;margin-bottom:12px}
-p{text-align:center;color:#d9f5d2;font-size:14px}
-button{
-  width:100%;
-  max-width:260px;
-  padding:15px;
-  border:0;
-  border-radius:13px;
-  background:#ffd43b;
-  color:#222;
-  font-size:17px;
-  font-weight:800;
-  cursor:pointer;
+
+.menu {
+  width: 100%;
+  max-width: 430px;
+  padding: 25px 20px;
+  border-radius: 22px;
+  background: rgba(15, 35, 22, .94);
+  border: 2px solid rgba(255,255,255,.12);
+  box-shadow: 0 15px 50px #0006;
+  text-align: center;
 }
-button:active{transform:scale(.97)}
-.world{
-  background:#fff3;
-  color:white;
-  border:1px solid #ffffff44;
+
+h1 {
+  font-size: 42px;
+  margin-bottom: 5px;
+  text-shadow: 0 4px 12px #0008;
 }
-.version{
-  margin-top:12px;
-  font-size:12px;
-  opacity:.65;
+
+.subtitle {
+  color: #b9d6b7;
+  margin-bottom: 23px;
+  font-size: 14px;
+}
+
+input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #547b50;
+  border-radius: 10px;
+  background: #203d27;
+  color: white;
+  font-size: 16px;
+  outline: none;
+  margin-bottom: 13px;
+}
+
+button {
+  width: 100%;
+  border: 0;
+  border-radius: 11px;
+  padding: 14px;
+  margin-top: 10px;
+  font-size: 17px;
+  font-weight: 700;
+  color: white;
+  cursor: pointer;
+  background: #438d3d;
+  transition: .15s;
+}
+
+button:active {
+  transform: scale(.97);
+}
+
+button:hover {
+  filter: brightness(1.12);
+}
+
+.pvp {
+  background: #2879d0;
+}
+
+.world {
+  background: #398b4b;
+}
+
+.settings {
+  background: #59645b;
+}
+
+.help {
+  background: #bd8a2c;
+}
+
+.back {
+  background: #59645b;
+}
+
+.small {
+  font-size: 13px;
+  color: #a9c5a6;
+  margin-top: 18px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.panel {
+  text-align: left;
+  max-height: 65vh;
+  overflow-y: auto;
+  padding: 5px 3px;
+}
+
+.panel h2 {
+  text-align: center;
+  margin: 8px 0 15px;
+}
+
+.panel h3 {
+  color: #a9e99e;
+  margin: 17px 0 7px;
+  font-size: 17px;
+}
+
+.panel p, .panel li {
+  color: #e0e9df;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.panel ul {
+  padding-left: 20px;
+}
+
+.panel li {
+  margin-bottom: 5px;
+}
+
+.version {
+  color: #a9c5a6;
+  font-size: 12px;
+  margin-top: 12px;
+}
+
+.setting-row {
+  text-align: left;
+  margin-top: 15px;
+  color: #dcebd9;
+  font-size: 14px;
+}
+
+.setting-row label {
+  display: block;
+  margin-bottom: 7px;
 }
 </style>
 </head>
+
 <body>
 
-<main class="menu">
-  <h1>🌍 Шарики</h1>
-  <p>Выбери режим игры</p>
+<div class="menu" id="mainMenu">
+  <h1>🟢 Шарики</h1>
+  <div class="subtitle">Мир шариков начинается здесь</div>
 
-  <button onclick="location.href='pvp.html'">
+  <input id="nickname" maxlength="16" placeholder="Твой никнейм">
+
+  <button class="pvp" onclick="openPage('pvp.html')">
     ⚔️ PvP Арена
   </button>
 
-  <button class="world" onclick="worldMessage()">
-    🌿 Открытый мир
+  <button class="world" onclick="openWorldMenu()">
+    🌍 Открытый мир
   </button>
 
-  <p class="version">Версия 0.2.0</p>
-</main>
+  <button class="settings" onclick="showScreen('settingsScreen')">
+    ⚙️ Настройки
+  </button>
+
+  <button class="help" onclick="showScreen('infoScreen')">
+    ❔ Информация об игре
+  </button>
+
+  <div class="small">Шарики · Версия 0.2.0</div>
+</div>
+
+<div class="menu hidden" id="worldMenu">
+  <h1>🌍 Открытый мир</h1>
+  <div class="subtitle">Исследуй мир и развивай своего шарика</div>
+
+  <button class="world" onclick="openPage('world.html?mode=online')">
+    🌐 Онлайн
+  </button>
+
+  <button class="pvp" onclick="openPage('world.html?mode=offline')">
+    👤 Офлайн
+  </button>
+
+  <button class="back" onclick="showScreen('mainMenu')">
+    ← Назад
+  </button>
+</div>
+
+<div class="menu hidden" id="infoScreen">
+  <div class="panel">
+    <h2>❔ Информация об игре</h2>
+
+    <h3>🟢 Шарики</h3>
+    <p>
+      «Шарики» — игра, в которой ты управляешь своим шариком,
+      сражаешься с другими игроками и исследуешь игровой мир.
+    </p>
+    <p class="version">Версия игры: 0.2.0</p>
+
+    <h3>⚔️ Оружие</h3>
+    <ul>
+      <li><b>Меч</b> — оружие для ближнего боя.</li>
+      <li><b>Копьё</b> — позволяет атаковать на расстоянии.</li>
+      <li><b>Лук</b> — стреляет стрелами издалека.</li>
+      <li><b>Бомба</b> — взрывное оружие с большой областью действия.</li>
+    </ul>
+
+    <h3>✨ Способности</h3>
+    <ul>
+      <li><b>Рывок</b> — быстро перемещает шарика в выбранном направлении.</li>
+      <li><b>Щит</b> — помогает защититься от атак.</li>
+      <li><b>Лечение</b> — восстанавливает здоровье.</li>
+    </ul>
+
+    <h3>📱 Управление на телефоне</h3>
+    <ul>
+      <li>Используй экранный джойстик для передвижения.</li>
+      <li>Кнопки справа отвечают за атаки и способности.</li>
+      <li>Используй чат, чтобы общаться с другими игроками.</li>
+    </ul>
+
+    <h3>💻 Управление на компьютере</h3>
+    <ul>
+      <li><b>WASD</b> или стрелки — движение.</li>
+      <li>Кнопки мыши и игровые кнопки — атаки и действия.</li>
+      <li>Чат — для общения с игроками.</li>
+    </ul>
+
+    <h3>🎮 Режимы игры</h3>
+    <ul>
+      <li><b>PvP Арена</b> — сражения с другими игроками.</li>
+      <li><b>Открытый мир</b> — отдельный мир для исследования и развития персонажа.</li>
+    </ul>
+
+    <h3>ℹ️ Дополнительно</h3>
+    <p>
+      В открытом мире предусмотрено развитие персонажа,
+      исследование территорий и сражения с существами.
+      PvP в открытом мире зависит от настроек игроков.
+    </p>
+  </div>
+
+  <button class="back" onclick="showScreen('mainMenu')">
+    ← Назад
+  </button>
+</div>
+
+<div class="menu hidden" id="settingsScreen">
+  <h1>⚙️ Настройки</h1>
+
+  <div class="setting-row">
+    <label for="nicknameSettings">Никнейм</label>
+    <input id="nicknameSettings" maxlength="16" placeholder="Твой никнейм">
+  </div>
+
+  <button class="world" onclick="saveSettings()">
+    💾 Сохранить
+  </button>
+
+  <button class="back" onclick="showScreen('mainMenu')">
+    ← Назад
+  </button>
+</div>
 
 <script>
-function worldMessage(){
-  alert("Открытый мир пока находится в разработке!");
+const screens = [
+  "mainMenu",
+  "worldMenu",
+  "infoScreen",
+  "settingsScreen"
+];
+
+function showScreen(id) {
+  screens.forEach(screen => {
+    document.getElementById(screen).classList.add("hidden");
+  });
+
+  document.getElementById(id).classList.remove("hidden");
+
+  if (id === "settingsScreen") {
+    document.getElementById("nicknameSettings").value =
+      localStorage.getItem("shariki_nickname") || "";
+  }
 }
+
+function openWorldMenu() {
+  showScreen("worldMenu");
+}
+
+function saveSettings() {
+  const nick = document.getElementById("nicknameSettings").value.trim();
+
+  if (nick) {
+    localStorage.setItem("shariki_nickname", nick);
+    document.getElementById("nickname").value = nick;
+  }
+
+  showScreen("mainMenu");
+}
+
+function openPage(page) {
+  const nick = document.getElementById("nickname").value.trim();
+
+  if (nick) {
+    localStorage.setItem("shariki_nickname", nick);
+  }
+
+  location.href = page;
+}
+
+document.getElementById("nickname").value =
+  localStorage.getItem("shariki_nickname") || "";
 </script>
 
 </body>
