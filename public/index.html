@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="ru">
 <head>
@@ -129,11 +130,13 @@ function loadSave(){
 }
 let saveData=loadSave();
 
+const WORLD_SPAWN={x:350,y:410};
+
 if(!saveData.world){
   saveData.world={
     level:1,xp:0,coins:0,health:100,
-    position:{x:350,y:500},
-    checkpoint:{x:350,y:500},
+    position:{...WORLD_SPAWN},
+    checkpoint:{...WORLD_SPAWN},
     inventory:[],completedQuests:[],discoveredLocations:[]
   };
 }
@@ -477,15 +480,10 @@ function buildRiverPoints(){
 }
 buildRiverPoints();
 
-/*
-  МОСТЫ:
-  Теперь они стоят поперёк реки.
-  Угол 0.77–0.89 радиан разворачивает мост
-  относительно направления течения.
-*/
+/* Второй мост немного сдвинут вправо. */
 const bridges=[
   {x:361,y:1406,a:0.765,length:230,width:72},
-  {x:1219,y:731,a:0.885,length:230,width:72}
+  {x:1279,y:731,a:0.885,length:230,width:72}
 ];
 
 function pointSegmentDistance(px,py,a,b){
@@ -516,6 +514,8 @@ function insideLake(x,y){
   const ly=-px*Math.sin(a)+py*Math.cos(a);
   return (lx*lx)/(rx*rx)+(ly*ly)/(ry*ry)<1.12;
 }
+
+/* Невидимая преграда удалена. */
 function isWalkable(x,y){
   if(x<R||y<R||x>SIZE-R||y>SIZE-R)return false;
   if(insideBridge(x,y))return true;
@@ -548,37 +548,23 @@ function drawBridges(ox,oy){
     g.save();
     g.translate(ox+b.x,oy+b.y);
     g.rotate(b.a);
-
-    // Тень под мостом
     g.fillStyle="#0004";
     g.fillRect(-b.length/2+5,-b.width/2+7,b.length,b.width);
-
-    // Основа моста
     g.fillStyle="#60452b";
     g.fillRect(-b.length/2,-b.width/2,b.length,b.width);
-
-    // Боковые деревянные бортики
     g.fillStyle="#d5b77a";
     g.fillRect(-b.length/2,-b.width/2,b.length,7);
     g.fillRect(-b.length/2,b.width/2-7,b.length,7);
-
-    // Доски поперёк настила
     g.strokeStyle="#c7a46b";
     g.lineWidth=5;
     for(let x=-b.length/2+18;x<b.length/2;x+=25){
-      g.beginPath();
-      g.moveTo(x,-b.width/2+8);
-      g.lineTo(x,b.width/2-8);
-      g.stroke();
+      g.beginPath();g.moveTo(x,-b.width/2+8);g.lineTo(x,b.width/2-8);g.stroke();
     }
-
-    // Крепления по краям
     g.fillStyle="#e0c58e";
     for(let x=-b.length/2+8;x<=b.length/2-8;x+=25){
       circle(x,-b.width/2+3,2.5,"#e0c58e");
       circle(x,b.width/2-3,2.5,"#e0c58e");
     }
-
     g.restore();
   }
 }
@@ -599,11 +585,6 @@ function drawVillage(ox,oy){
     g.fillStyle="#8fd3e8";g.fillRect(x-28,y-16,13,13);g.fillRect(x+15,y-16,13,13);
   }
 
-  circle(ox+VILLAGE.x,oy+VILLAGE.y,23,"#6b4c31");
-  circle(ox+VILLAGE.x,oy+VILLAGE.y,15,"#5b9ab0");
-  g.strokeStyle="#e5d0a1";g.lineWidth=5;
-  g.beginPath();g.arc(ox+VILLAGE.x,oy+VILLAGE.y,23,0,Math.PI*2);g.stroke();
-
   g.fillStyle="#fff";g.font="bold 22px system-ui";g.textAlign="center";
   g.fillText("Деревня",ox+VILLAGE.x,oy+VILLAGE.y-125);
 }
@@ -616,10 +597,19 @@ function drawWorld(ox,oy){
 
 function startOffline(){
   saveSettings();
-  const pos=saveData.world.position||VILLAGE;
+
+  let pos=saveData.world.position||WORLD_SPAWN;
+
+  if(Math.hypot(pos.x-350,pos.y-500)<55){
+    pos={...WORLD_SPAWN};
+    saveData.world.position={...WORLD_SPAWN};
+    saveData.world.checkpoint={...WORLD_SPAWN};
+    saveGame();
+  }
+
   let px=Math.max(R,Math.min(SIZE-R,pos.x));
   let py=Math.max(R,Math.min(SIZE-R,pos.y));
-  if(!isWalkable(px,py)){px=VILLAGE.x;py=VILLAGE.y}
+  if(!isWalkable(px,py)){px=WORLD_SPAWN.x;py=WORLD_SPAWN.y}
 
   gameMode="offline";players={};arrows=[];bombs=[];
   me={
