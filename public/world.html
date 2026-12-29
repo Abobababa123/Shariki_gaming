@@ -29,7 +29,6 @@ button{font:16px system-ui;border:0;border-radius:12px;padding:12px;background:#
 </div>
 
 <canvas id="minimap" width="520" height="360"></canvas>
-
 <div id="message"></div>
 
 <script>
@@ -52,10 +51,8 @@ let player={
 };
 
 let keys=new Set();
-
 let stick=null;
 let dx=0,dy=0;
-
 let last=0;
 let messageTimer;
 
@@ -120,7 +117,6 @@ function createNature(){
     const y=rand(60,3500);
 
     if(x>4250&&y>2700)continue;
-
     if(y>BRIDGE.y-180&&y<BRIDGE.y+330&&x<3450)continue;
 
     trees.push({
@@ -231,7 +227,6 @@ function blocked(x,y){
 
 function movePlayer(x,y,dt){
   const d=Math.hypot(x,y);
-
   if(d<.01)return;
 
   x/=d;
@@ -249,13 +244,13 @@ function movePlayer(x,y,dt){
 
 function updateBandits(dt,time){
   for(const b of bandits){
-    const dx=player.x-b.x;
-    const dy=player.y-b.y;
-    const d=Math.hypot(dx,dy);
+    const vx=player.x-b.x;
+    const vy=player.y-b.y;
+    const d=Math.hypot(vx,vy);
 
     if(d<520){
-      b.lx=dx/(d||1);
-      b.ly=dy/(d||1);
+      b.lx=vx/(d||1);
+      b.ly=vy/(d||1);
 
       if(d>48){
         const nx=b.x+b.lx*b.speed*dt;
@@ -396,7 +391,6 @@ function drawHouses(){
     g.fillRect(h.x,h.y,h.w,h.h);
 
     g.fillStyle=h.c;
-
     g.beginPath();
     g.moveTo(h.x-15,h.y+25);
     g.lineTo(h.x+h.w/2,h.y-65);
@@ -466,17 +460,20 @@ function drawDecor(){
   }
 }
 
-/* Персонаж в стиле PvP */
+/* Персонаж — PvP-стиль.
+   Важно: координаты здесь мировые,
+   потому что камера уже смещает весь холст. */
 
 function drawPlayer(){
-  const x=player.x-camera.x;
-  const y=player.y-camera.y;
+  const x=player.x;
+  const y=player.y;
   const r=player.r;
 
   circle(x,y,r,player.color);
 
   for(const side of [-9,9]){
     circle(x+side,y-5,7,"#fff");
+
     circle(
       x+side+player.lx*3,
       y-5+player.ly*3,
@@ -524,8 +521,6 @@ function drawBandit(b){
   g.restore();
 
   circle(x,y,r,"#e03131");
-
-  circle(x-7,y-8,7,"#ffffff44");
 
   for(const side of [-9,9]){
     circle(x+side,y-5,7,"#fff");
@@ -724,7 +719,7 @@ function showMessage(s){
   },1800);
 }
 
-/* Управление клавиатурой как в PvP */
+/* Клавиатура */
 
 const MOVE={
   KeyW:[0,-1],
@@ -773,7 +768,7 @@ addEventListener("blur",()=>{
   keyMove();
 });
 
-/* Джойстик как на PvP-арене */
+/* Джойстик в стиле PvP */
 
 cv.onpointerdown=e=>{
   if(e.pointerType==="mouse")return;
@@ -818,6 +813,7 @@ function drawJoystick(){
   if(!stick)return;
 
   circle(stick.x,stick.y,50,"#fff3");
+
   circle(
     stick.x+dx*40,
     stick.y+dy*40,
@@ -826,6 +822,8 @@ function drawJoystick(){
   );
 }
 
+/* Главный игровой цикл */
+
 function frame(t){
   requestAnimationFrame(frame);
 
@@ -833,7 +831,6 @@ function frame(t){
   last=t;
 
   movePlayer(dx,dy,dt);
-
   updateBandits(dt,t);
   updateCamera();
 
@@ -841,6 +838,8 @@ function frame(t){
   g.fillRect(0,0,innerWidth,innerHeight);
 
   g.save();
+
+  // Камера смещает весь мир.
   g.translate(-camera.x,-camera.y);
 
   drawGround();
