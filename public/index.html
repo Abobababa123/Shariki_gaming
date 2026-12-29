@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="ru">
 <head>
@@ -427,7 +426,6 @@ const stones=Array.from({length:110},()=>({
   r:4+rnd()*10,a:rnd()*3
 }));
 
-// Дороги — отдельно от воды и мостов.
 const paths=[
   [0,700,500,600,1000,1000,1500,1400,2000,1250],
   [800,0,650,500,1000,1000,1350,1500,1150,2000]
@@ -459,7 +457,6 @@ function drawStones(ox,oy){
   }
 }
 
-// Река задана теми же кривыми, что и её рисунок.
 function bezierPoint(p0,p1,p2,p3,t){
   const u=1-t;
   return {
@@ -480,9 +477,15 @@ function buildRiverPoints(){
 }
 buildRiverPoints();
 
+/*
+  МОСТЫ:
+  Теперь они стоят поперёк реки.
+  Угол 0.77–0.89 радиан разворачивает мост
+  относительно направления течения.
+*/
 const bridges=[
-  {x:600,y:1300,a:-.55,length:220,width:66},
-  {x:1160,y:820,a:-.4,length:220,width:66}
+  {x:361,y:1406,a:0.765,length:230,width:72},
+  {x:1219,y:731,a:0.885,length:230,width:72}
 ];
 
 function pointSegmentDistance(px,py,a,b){
@@ -520,20 +523,16 @@ function isWalkable(x,y){
   return true;
 }
 function movePlayer(x,y){
-  // Проверяем оси отдельно: можно скользить вдоль берега.
   if(isWalkable(x,me.y))me.x=x;
   if(isWalkable(me.x,y))me.y=y;
 }
 
-// Вода рисуется поверх земли и дорог.
 function drawWater(ox,oy){
-  // Озеро
   g.fillStyle="#397f9a";
   g.beginPath();g.ellipse(ox+1550,oy+430,230,150,-.2,0,Math.PI*2);g.fill();
   g.strokeStyle="#8fc6bd";g.lineWidth=9;
   g.beginPath();g.ellipse(ox+1550,oy+430,230,150,-.2,0,Math.PI*2);g.stroke();
 
-  // Река
   g.lineCap="round";
   g.strokeStyle="#286f91";g.lineWidth=105;
   g.beginPath();g.moveTo(ox+80,oy+1800);
@@ -544,23 +543,46 @@ function drawWater(ox,oy){
   g.lineCap="butt";
 }
 
-// Мосты располагаются поверх реки.
 function drawBridges(ox,oy){
   for(const b of bridges){
-    g.save();g.translate(ox+b.x,oy+b.y);g.rotate(b.a);
+    g.save();
+    g.translate(ox+b.x,oy+b.y);
+    g.rotate(b.a);
+
+    // Тень под мостом
+    g.fillStyle="#0004";
+    g.fillRect(-b.length/2+5,-b.width/2+7,b.length,b.width);
+
+    // Основа моста
     g.fillStyle="#60452b";
     g.fillRect(-b.length/2,-b.width/2,b.length,b.width);
-    g.strokeStyle="#d5b77a";g.lineWidth=7;
-    g.strokeRect(-b.length/2,-b.width/2,b.length,b.width);
-    g.strokeStyle="#c7a46b";g.lineWidth=5;
+
+    // Боковые деревянные бортики
+    g.fillStyle="#d5b77a";
+    g.fillRect(-b.length/2,-b.width/2,b.length,7);
+    g.fillRect(-b.length/2,b.width/2-7,b.length,7);
+
+    // Доски поперёк настила
+    g.strokeStyle="#c7a46b";
+    g.lineWidth=5;
     for(let x=-b.length/2+18;x<b.length/2;x+=25){
-      g.beginPath();g.moveTo(x,-b.width/2+3);g.lineTo(x,b.width/2-3);g.stroke();
+      g.beginPath();
+      g.moveTo(x,-b.width/2+8);
+      g.lineTo(x,b.width/2-8);
+      g.stroke();
     }
+
+    // Крепления по краям
+    g.fillStyle="#e0c58e";
+    for(let x=-b.length/2+8;x<=b.length/2-8;x+=25){
+      circle(x,-b.width/2+3,2.5,"#e0c58e");
+      circle(x,b.width/2-3,2.5,"#e0c58e");
+    }
+
     g.restore();
   }
 }
 
-// Деревня находится на суше, в стороне от дороги и реки.
 const VILLAGE={x:350,y:500};
 function drawVillage(ox,oy){
   const houses=[
@@ -577,7 +599,6 @@ function drawVillage(ox,oy){
     g.fillStyle="#8fd3e8";g.fillRect(x-28,y-16,13,13);g.fillRect(x+15,y-16,13,13);
   }
 
-  // Колодец
   circle(ox+VILLAGE.x,oy+VILLAGE.y,23,"#6b4c31");
   circle(ox+VILLAGE.x,oy+VILLAGE.y,15,"#5b9ab0");
   g.strokeStyle="#e5d0a1";g.lineWidth=5;
@@ -598,7 +619,6 @@ function startOffline(){
   const pos=saveData.world.position||VILLAGE;
   let px=Math.max(R,Math.min(SIZE-R,pos.x));
   let py=Math.max(R,Math.min(SIZE-R,pos.y));
-  // Старые сохранения могли находиться прямо в реке.
   if(!isWalkable(px,py)){px=VILLAGE.x;py=VILLAGE.y}
 
   gameMode="offline";players={};arrows=[];bombs=[];
@@ -677,7 +697,6 @@ function frame(t){
     }
   }
 
-  // Правильный порядок слоёв: дороги, вода, мосты, деревня, камни.
   drawRoads(ox,oy);
   drawWorld(ox,oy);
   drawStones(ox,oy);
