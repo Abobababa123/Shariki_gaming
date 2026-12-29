@@ -5,134 +5,377 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Шарики — Аккаунт</title>
+
 <style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:linear-gradient(145deg,#397c35,#193e27);font-family:system-ui,sans-serif;color:white;display:flex;align-items:center;justify-content:center;padding:18px}
-.card{width:100%;max-width:390px;background:#102719ed;border:1px solid #ffffff25;border-radius:22px;padding:24px;box-shadow:0 15px 50px #0006;text-align:center}
-h1{font-size:32px;margin:0 0 6px}
-.sub{color:#b9d6b7;margin-bottom:22px;font-size:14px}
-.tabs{display:flex;gap:8px;margin-bottom:15px}
-.tabs button{flex:1}
-button,input{font:16px system-ui;border:0;border-radius:11px;padding:13px}
-button{background:#438d3d;color:white;font-weight:700;cursor:pointer}
-button:active{transform:scale(.98)}
-.tabs button{background:#ffffff20}
-.tabs button.active{background:#ffd43b;color:#222}
-input{width:100%;margin:7px 0;background:#203d27;color:white;border:1px solid #547b50;outline:none}
-input::placeholder{color:#b9cbb8}
-.submit{width:100%;margin-top:12px;background:#ffd43b;color:#222}
-#message{min-height:24px;margin-top:12px;font-size:14px;color:#ffd98b}
-.back{width:100%;margin-top:8px;background:#59645b}
-.hint{font-size:12px;color:#a9c5a6;line-height:1.5;margin-top:13px}
-.hidden{display:none}
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: linear-gradient(145deg, #397c35, #193e27);
+  font-family: system-ui, sans-serif;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.card {
+  width: 100%;
+  max-width: 390px;
+  background: #102719ed;
+  border: 1px solid #ffffff25;
+  border-radius: 22px;
+  padding: 24px;
+  box-shadow: 0 15px 50px #0006;
+  text-align: center;
+}
+
+h1 {
+  font-size: 32px;
+  margin: 0 0 6px;
+}
+
+.sub {
+  color: #b9d6b7;
+  margin-bottom: 22px;
+  font-size: 14px;
+}
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.tabs button {
+  flex: 1;
+  background: #ffffff20;
+}
+
+.tabs button.active {
+  background: #ffd43b;
+  color: #222;
+}
+
+button, input {
+  font: 16px system-ui;
+  border: 0;
+  border-radius: 11px;
+  padding: 13px;
+}
+
+button {
+  background: #438d3d;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:active {
+  transform: scale(.98);
+}
+
+input {
+  width: 100%;
+  margin: 7px 0;
+  background: #203d27;
+  color: white;
+  border: 1px solid #547b50;
+  outline: none;
+}
+
+input::placeholder {
+  color: #b9cbb8;
+}
+
+.submit {
+  width: 100%;
+  margin-top: 12px;
+  background: #ffd43b;
+  color: #222;
+}
+
+.submit:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+#message {
+  min-height: 24px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: #ffd98b;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.back {
+  width: 100%;
+  margin-top: 8px;
+  background: #59645b;
+}
+
+.hint {
+  font-size: 12px;
+  color: #a9c5a6;
+  line-height: 1.5;
+  margin-top: 13px;
+}
+
+.hidden {
+  display: none;
+}
 </style>
 </head>
+
 <body>
+
 <div class="card">
+
   <h1>🟢 Шарики</h1>
   <div class="sub">Войди или создай аккаунт</div>
 
   <div class="tabs">
-    <button id="loginTab" class="active" type="button">Вход</button>
-    <button id="registerTab" type="button">Регистрация</button>
+    <button id="loginTab" class="active" type="button">
+      Вход
+    </button>
+
+    <button id="registerTab" type="button">
+      Регистрация
+    </button>
   </div>
 
   <form id="authForm">
-    <input id="nickname" maxlength="20" minlength="3"
-      placeholder="Никнейм (3–20 символов)" autocomplete="username" required>
 
-    <input id="password" type="password" maxlength="18" minlength="5"
-      placeholder="Пароль (5–18 символов)" autocomplete="current-password" required>
+    <input
+      id="nickname"
+      maxlength="20"
+      minlength="3"
+      placeholder="Никнейм (3–20 символов)"
+      autocomplete="username"
+      required
+    >
 
-    <input id="repeat" class="hidden" type="password" maxlength="18"
-      placeholder="Повтори пароль" autocomplete="new-password">
+    <input
+      id="password"
+      type="password"
+      maxlength="18"
+      minlength="5"
+      placeholder="Пароль (5–18 символов)"
+      autocomplete="current-password"
+      required
+    >
 
-    <button class="submit" id="submit" type="submit">Войти</button>
+    <input
+      id="repeat"
+      class="hidden"
+      type="password"
+      maxlength="18"
+      placeholder="Повтори пароль"
+      autocomplete="new-password"
+    >
+
+    <button class="submit" id="submit" type="submit">
+      Войти
+    </button>
+
   </form>
 
   <div id="message"></div>
-  <div class="hint">Никнейм: от 3 до 20 символов.<br>Пароль: от 5 до 18 символов.</div>
-  <button class="back" type="button" onclick="location.href='index.html'">← Главное меню</button>
+
+  <div class="hint">
+    Никнейм: от 3 до 20 символов.<br>
+    Пароль: от 5 до 18 символов.
+  </div>
+
+  <button
+    class="back"
+    type="button"
+    onclick="location.href='index.html'"
+  >
+    ← Главное меню
+  </button>
+
 </div>
 
 <script>
-const $=id=>document.getElementById(id);
-let mode="login";
+const $ = id => document.getElementById(id);
 
-function setMode(next){
-  mode=next;
-  $("loginTab").classList.toggle("active",mode==="login");
-  $("registerTab").classList.toggle("active",mode==="register");
-  $("repeat").classList.toggle("hidden",mode!=="register");
-  $("repeat").required=mode==="register";
-  $("submit").textContent=mode==="login"?"Войти":"Создать аккаунт";
-  $("password").autocomplete=mode==="login"?"current-password":"new-password";
-  $("message").textContent="";
+let mode = "login";
+
+function setMode(next) {
+  mode = next;
+
+  $("loginTab").classList.toggle(
+    "active",
+    mode === "login"
+  );
+
+  $("registerTab").classList.toggle(
+    "active",
+    mode === "register"
+  );
+
+  $("repeat").classList.toggle(
+    "hidden",
+    mode !== "register"
+  );
+
+  $("repeat").required = mode === "register";
+
+  $("submit").textContent =
+    mode === "login"
+      ? "Войти"
+      : "Создать аккаунт";
+
+  $("password").autocomplete =
+    mode === "login"
+      ? "current-password"
+      : "new-password";
+
+  $("message").textContent = "";
 }
-$("loginTab").onclick=()=>setMode("login");
-$("registerTab").onclick=()=>setMode("register");
 
-async function request(path,data){
-  const response=await fetch(path,{
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify(data)
-  });
-  const result=await response.json().catch(()=>({error:"Ошибка сервера"}));
-  if(!response.ok)throw new Error(result.error||"Что-то пошло не так");
+$("loginTab").onclick = () => setMode("login");
+$("registerTab").onclick = () => setMode("register");
+
+async function request(path, data) {
+  let response;
+
+  try {
+    response = await fetch(path, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(data)
+    });
+  } catch (error) {
+    throw new Error(
+      "Не удалось связаться с сервером: " +
+      error.message
+    );
+  }
+
+  const raw = await response.text();
+
+  let result;
+
+  try {
+    result = JSON.parse(raw);
+  } catch {
+    throw new Error(
+      "Сервер вернул не JSON.\n" +
+      "HTTP: " + response.status +
+      "\nОтвет: " + raw.slice(0, 1000)
+    );
+  }
+
+  if (!response.ok) {
+    let message = result.error || "Ошибка сервера";
+
+    if (result.debug) {
+      message += "\nПричина: " + result.debug;
+    }
+
+    throw new Error(message);
+  }
+
   return result;
 }
 
-$("authForm").onsubmit=async e=>{
+$("authForm").onsubmit = async e => {
   e.preventDefault();
-  $("submit").disabled=true;
-  $("message").textContent="Подожди...";
 
-  const nickname=$("nickname").value.trim();
-  const password=$("password").value;
+  $("submit").disabled = true;
+  $("message").textContent = "Подожди...";
 
-  try{
-    if(nickname.length<3||nickname.length>20)
-      throw new Error("Никнейм должен быть от 3 до 20 символов.");
+  const nickname = $("nickname").value.trim();
+  const password = $("password").value;
 
-    if(password.length<5||password.length>18)
-      throw new Error("Пароль должен быть от 5 до 18 символов.");
+  try {
+    if (nickname.length < 3 || nickname.length > 20) {
+      throw new Error(
+        "Никнейм должен быть от 3 до 20 символов."
+      );
+    }
 
-    if(mode==="register"&&password!==$("repeat").value)
+    if (password.length < 5 || password.length > 18) {
+      throw new Error(
+        "Пароль должен быть от 5 до 18 символов."
+      );
+    }
+
+    if (
+      mode === "register" &&
+      password !== $("repeat").value
+    ) {
       throw new Error("Пароли не совпадают.");
+    }
 
-    const result=await request(
-      mode==="register"?"/api/register":"/api/login",
-      {nickname,password}
+    const result = await request(
+      mode === "register"
+        ? "/api/register"
+        : "/api/login",
+      {
+        nickname,
+        password
+      }
     );
 
-    localStorage.setItem("shariki_session",result.token);
-    localStorage.setItem("shariki_nickname",result.nickname);
+    localStorage.setItem(
+      "shariki_session",
+      result.token
+    );
 
-    $("message").textContent="Успешно! Открываю игру...";
-    location.href="index.html";
-  }catch(err){
-    $("message").textContent=err.message;
-  }finally{
-    $("submit").disabled=false;
+    localStorage.setItem(
+      "shariki_nickname",
+      result.nickname
+    );
+
+    $("message").textContent =
+      "Успешно! Открываю игру...";
+
+    location.href = "index.html";
+
+  } catch (err) {
+    $("message").textContent =
+      err.message || "Неизвестная ошибка";
+
+  } finally {
+    $("submit").disabled = false;
   }
 };
 
-(async()=>{
-  const token=localStorage.getItem("shariki_session");
-  if(!token)return;
-  try{
-    const r=await fetch("/api/me",{
-      headers:{Authorization:"Bearer "+token}
+(async () => {
+  const token = localStorage.getItem("shariki_session");
+
+  if (!token) return;
+
+  try {
+    const response = await fetch("/api/me", {
+      headers: {
+        Authorization: "Bearer " + token
+      }
     });
-    if(r.ok){
-      const data=await r.json();
-      localStorage.setItem("shariki_nickname",data.nickname);
-      location.href="index.html";
+
+    if (response.ok) {
+      const data = await response.json();
+
+      localStorage.setItem(
+        "shariki_nickname",
+        data.nickname
+      );
+
+      location.href = "index.html";
     }
-  }catch{}
+  } catch {}
 })();
 </script>
+
 </body>
 </html>
-
