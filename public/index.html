@@ -16,6 +16,8 @@ button{background:#ffd43b;font-weight:700}
 #log{font-size:14px;color:#fff;background:#0006;border-radius:12px;padding:6px 10px;height:110px;overflow-y:auto;margin-bottom:6px;overflow-wrap:anywhere}
 #form{display:flex;gap:6px}
 #text{flex:1;min-width:0}
+#hit{position:fixed;right:20px;bottom:30px;width:90px;height:90px;border-radius:50%;font-size:40px;display:none;touch-action:none;user-select:none}
+#dead{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;text-align:center;color:#fff;background:#000b;border-radius:16px;padding:20px}
 </style>
 </head>
 <body>
@@ -26,6 +28,8 @@ button{background:#ffd43b;font-weight:700}
   <button id="play">Играть</button>
   <p id="status"></p>
 </div>
+<button id="hit">⚔️</button>
+<div id="dead"><h2>Ты умер</h2><br><button id="again">Возродиться</button></div>
 <div id="chat">
   <div id="log"></div>
   <form id="form"><input id="text" maxlength="120" placeholder="Сообщение" autocomplete="off"><button>➤</button></form>
@@ -43,6 +47,7 @@ const add = p => players[p.id] = {...p, tx:p.x, ty:p.y, lx:0, ly:1};
 function toMenu(text){
   me = null; players = {}; stick = null; dx = dy = 0;
   $("menu").style.display = "flex"; $("chat").style.display = "none";
+  $("hit").style.display = $("dead").style.display = "none";
   $("play").disabled = false; $("status").textContent = text;
 }
 
@@ -57,20 +62,37 @@ $("play").onclick = () => {
     if (m.t === "full") full = true;
     if (m.t === "hi") {
       players = {}; m.list.forEach(add); me = players[m.id];
-      $("menu").style.display = "none"; $("chat").style.display = "block"; $("log").textContent = "";
+      $("menu").style.display = "none"; $("chat").style.display = "block"; $("hit").style.display = "block"; $("log").textContent = "";
     }
     if (m.t === "add") add(m.p);
     if (m.t === "del") delete players[m.id];
+    const q = players[m.id];
+    if (m.t === "swing" && q) { q.a = m.a; q.swing = performance.now(); }
+    if (m.t === "hp" && q) {
+      q.hp = m.hp;
+      if (q === me && !q.hp) { $("dead").style.display = "block"; stick = null; dx = dy = 0; }
+    }
+    if (m.t === "spawn" && q) {
+      q.hp = 100; q.x = q.tx = m.x; q.y = q.ty = m.y;
+      if (q === me) $("dead").style.display = "none";
+    }
     if (m.t === "move" && players[m.id]) { players[m.id].tx = m.x; players[m.id].ty = m.y; }
     if (m.t === "chat") {
       const line = document.createElement("div"), who = document.createElement("b");
-      who.textContent = m.name + ": "; who.style.color = m.color;
+      who.textContent = m.sys ? "" : m.name + ": "; who.style.color = m.color;
+      if (m.sys) line.style.color = "#ffd43b";
       line.append(who, m.text); $("log").append(line);
       while ($("log").children.length > 30) $("log").firstChild.remove();
       $("log").scrollTop = $("log").scrollHeight;
     }
   };
 };
+
+$("hit").onpointerdown = e => {
+  e.preventDefault();
+  if (me && me.hp > 0 && ws.readyState === 1) ws.send(JSON.stringify({t:"attack", a:Math.atan2(me.ly, me.lx)}));
+};
+$("again").onclick = () => ws.send(JSON.stringify({t:"respawn"}));
 
 $("form").onsubmit = e => {
   e.preventDefault();
@@ -94,7 +116,7 @@ function frame(t){
   const dt = Math.min((t - prev) / 1000, .05); prev = t;
   g.fillStyle = "#24511f"; g.fillRect(0, 0, cv.width, cv.height);
   if (!me) return;
-  if (dx || dy) {
+  if (me.hp > 0 && (dx || dy)) {
     me.x = Math.max(0, Math.min(SIZE, me.x + dx * 220 * dt));
     me.y = Math.max(0, Math.min(SIZE, me.y + dy * 220 * dt));
   }
@@ -114,13 +136,23 @@ function frame(t){
     if (d > .1) { p.lx = mx / d; p.ly = my / d; }
     if (p !== me) { const k = Math.min(1, dt * 12); p.x += mx * k; p.y += my * k; }
     const x = ox + p.x, y = oy + p.y;
+    if (p.hp <= 0) continue;
+    const age = t - (p.swing || -999);
+    const a = age < 200 ? p.a - 1.2 + age / 200 * 2.4 : Math.atan2(p.ly, p.lx) + .7;
+    g.save(); g.translate(x, y); g.rotate(a);
+    g.fillStyle = "#7a4a21"; g.fillRect(R - 2, -3, 14, 6);
+    g.fillStyle = "#ffd43b"; g.fillRect(R + 12, -10, 5, 20);
+    g.fillStyle = "#e9ecef"; g.beginPath(); g.moveTo(R + 17, -5); g.lineTo(R + 48, -4); g.lineTo(R + 58, 0); g.lineTo(R + 48, 4); g.lineTo(R + 17, 5); g.fill();
+    g.restore();
     circle(x, y, R, p.color);
     for (const side of [-9, 9]) {
       circle(x + side, y - 5, 7, "#fff");
       circle(x + side + p.lx * 3, y - 5 + p.ly * 3, 3.5, "#000");
     }
     g.fillStyle = "#fff"; g.font = "bold 14px system-ui"; g.textAlign = "center";
-    g.fillText(p.name, x, y + R + 18);
+    g.fillText(p.name, x, y - R - 18);
+    g.fillStyle = "#400"; g.fillRect(x - 25, y - R - 13, 50, 7);
+    g.fillStyle = "#f03e3e"; g.fillRect(x - 25, y - R - 13, p.hp / 2, 7);
   }
   if (stick) { circle(stick.x, stick.y, 50, "#fff3"); circle(stick.x + dx * 40, stick.y + dy * 40, 22, "#fff8"); }
 }
