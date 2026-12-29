@@ -18,9 +18,13 @@ button{background:#ffd43b;font-weight:700}
 #text{flex:1;min-width:0}
 #hit{position:fixed;right:20px;bottom:30px;width:90px;height:90px;border-radius:50%;font-size:40px;display:none;touch-action:none;user-select:none}
 #dash{position:fixed;right:125px;bottom:30px;width:70px;height:70px;border-radius:50%;font-size:30px;display:none;touch-action:none;user-select:none}
-#weapons{display:flex;gap:8px}
-#menu #weapons button{width:70px;background:#fff3;font-size:26px}
-#menu #weapons button.on{background:#ffd43b}
+#menu .list{display:none;grid-template-columns:1fr 1fr;gap:8px;width:240px}
+#menu .list.open{display:grid}
+#menu .list button{width:auto;background:#fff3;color:#fff}
+#menu .list button.on{background:#ffd43b;color:#000}
+#menu .pick{background:#fff3;color:#fff}
+#menu{overflow-y:auto;justify-content:safe center;padding:12px 0}
+#exit{position:fixed;top:64px;right:8px;width:48px;height:48px;padding:0;font-size:22px;display:none}
 #chatbtn{position:fixed;top:8px;right:8px;width:48px;height:48px;padding:0;font-size:22px;display:none}
 #chatbtn.off{opacity:.5}
 #menu #settings{display:none;flex-direction:column;align-items:center;gap:10px}
@@ -43,10 +47,14 @@ button{background:#ffd43b;font-weight:700}
   <button id="help" aria-label="Об игре">?</button>
   <h1>Шарики</h1>
   <input id="name" maxlength="12" placeholder="Твой ник">
-  <div id="weapons">
-    <button data-w="sword" class="on" aria-label="Меч">⚔️</button><button data-w="spear" aria-label="Копьё">🔱</button><button data-w="bow" aria-label="Лук">🏹</button><button data-w="bomb" aria-label="Бомба">💣</button>
+  <button id="wopen" class="pick"></button>
+  <div id="weapons" class="list">
+    <button data-w="sword" class="on">⚔️ Меч</button><button data-w="spear">🔱 Копьё</button><button data-w="bow">🏹 Лук</button><button data-w="bomb">💣 Бомба</button>
   </div>
-  <p id="wname">Меч</p>
+  <button id="aopen" class="pick"></button>
+  <div id="abilities" class="list">
+    <button data-a="dash" class="on">💨 Рывок</button><button data-a="shield">🛡️ Щит</button><button data-a="heal">❤️ Лечение</button>
+  </div>
   <button id="play">Играть</button>
   <button id="gear">⚙️ Настройки</button>
   <div id="settings">
@@ -58,23 +66,32 @@ button{background:#ffd43b;font-weight:700}
   <div>
     <h2>Шарики</h2>
     <p>Игра про простую драку: выбери оружие и сражайся с другими шариками. В комнате до 7 игроков.</p>
-    <p><b>Версия:</b> 1.0</p>
+    <p><b>Версия:</b> 0.2.0</p>
     <h3>Оружие</h3>
     <p>У каждого игрока 100 здоровья.</p>
     <p>⚔️ <b>Меч</b>: урон 25, удар раз в 0,5 с. Бьёт близко, но широко.</p>
     <p>🔱 <b>Копьё</b>: урон 35, удар раз в 0,8 с. Бьёт дальше меча, но узко.</p>
     <p>🏹 <b>Лук</b>: урон 20, выстрел раз в 0,9 с. Бьёт дальше всех.</p>
     <p>💣 <b>Бомба</b>: урон 50, бросок раз в 2,5 с. Взрывается через 1,2 с и может ранить тебя самого.</p>
-    <h3>Управление</h3>
+    <h3>Способности</h3>
+    <p>💨 <b>Рывок</b>: быстрый бросок в сторону движения, раз в 2 с.</p>
+    <p>🛡️ <b>Щит</b>: 2 с без урона, раз в 8 с.</p>
+    <p>❤️ <b>Лечение</b>: +30 здоровья, раз в 10 с.</p>
+    <h3>Телефон</h3>
     <p>Веди пальцем по полю, чтобы ходить. Удар идёт туда, куда смотрят глаза.</p>
-    <p>💨 Рывок: раз в 2 с.</p>
-    <p>💬 Скрыть или показать чат.</p>
+    <h3>Компьютер</h3>
+    <p>Ходить: WASD или стрелки. Целиться: мышь.</p>
+    <p>Бить: левая кнопка мыши или пробел.</p>
+    <p>Способность: Shift или E. Чат: Enter.</p>
+    <h3>Кнопки</h3>
+    <p>💬 Скрыть или показать чат. 🚪 Выйти в меню.</p>
     <button id="close">Назад</button>
   </div>
 </div>
 <button id="hit">⚔️</button>
 <button id="dash">💨</button>
 <button id="chatbtn" aria-label="Скрыть или показать чат">💬</button>
+<button id="exit" aria-label="Выйти в меню">🚪</button>
 <div id="chat">
   <div id="log"></div>
   <form id="form"><input id="text" maxlength="120" placeholder="Сообщение" autocomplete="off"><button>➤</button></form>
@@ -87,12 +104,27 @@ let ws, me, players = {}, stick = null, dx = 0, dy = 0, lastSend = 0, sx, sy, pr
 function resize(){ cv.width = innerWidth; cv.height = innerHeight; }
 addEventListener("resize", resize); resize();
 
-let weapon = "sword", arrows = [], bombs = [];
-for (const b of document.querySelectorAll("#weapons button")) b.onclick = () => {
-  weapon = b.dataset.w;
-  document.querySelector("#weapons .on").classList.remove("on"); b.classList.add("on");
-  $("wname").textContent = b.ariaLabel;
-  $("hit").textContent = b.textContent;
+let weapon = "sword", ability = "dash", arrows = [], bombs = [];
+let mouse = null, dashX = 0, dashY = 0;
+const keys = new Set();
+const SKILL_CD = { dash: 2000, shield: 8000, heal: 10000 };
+const ICON = { dash: "💨", shield: "🛡️", heal: "❤️" };
+const label = id => document.querySelector(`#${id} .on`).textContent;
+function drawPicks(){
+  $("wopen").textContent = "Оружие: " + label("weapons");
+  $("aopen").textContent = "Способность: " + label("abilities");
+  $("hit").textContent = label("weapons").split(" ")[0];
+}
+drawPicks();
+function openList(id){
+  for (const l of ["weapons", "abilities", "settings"]) $(l).classList.toggle("open", l === id && !$(l).classList.contains("open"));
+}
+$("wopen").onclick = () => openList("weapons");
+$("aopen").onclick = () => openList("abilities");
+for (const b of document.querySelectorAll("#menu .list button")) b.onclick = () => {
+  if (b.dataset.w) weapon = b.dataset.w; else ability = b.dataset.a;
+  b.parentNode.querySelector(".on").classList.remove("on"); b.classList.add("on");
+  b.parentNode.classList.remove("open"); drawPicks();
 };
 
 let showHitbox = false, showChat = true;
@@ -102,7 +134,7 @@ function drawSetting(){
   $("hitbox").classList.toggle("on", showHitbox);
 }
 drawSetting();
-$("gear").onclick = () => $("settings").classList.toggle("open");
+$("gear").onclick = () => openList("settings");
 $("hitbox").onclick = () => {
   showHitbox = !showHitbox; drawSetting();
   try { localStorage.setItem("hitbox", showHitbox ? "1" : "0"); } catch {}
@@ -122,7 +154,8 @@ const add = p => players[p.id] = {...p, tx:p.x, ty:p.y, lx:0, ly:1};
 function toMenu(text){
   me = null; players = {}; arrows = []; bombs = []; stick = null; dx = dy = 0;
   $("menu").style.display = "flex"; $("chat").style.display = "none";
-  $("hit").style.display = $("dash").style.display = $("chatbtn").style.display = "none";
+  $("hit").style.display = $("dash").style.display = $("chatbtn").style.display = $("exit").style.display = "none";
+  keys.clear(); mouse = null;
   dashEnd = dashReady = 0;
   $("play").disabled = false; $("status").textContent = text;
 }
@@ -131,14 +164,14 @@ $("play").onclick = () => {
   $("play").disabled = true; $("status").textContent = "Подключаюсь…";
   let full = false;
   ws = new WebSocket(location.origin.replace("http", "ws") + "/ws");
-  ws.onopen = () => ws.send(JSON.stringify({t:"join", name:$("name").value, w:weapon}));
+  ws.onopen = () => ws.send(JSON.stringify({t:"join", name:$("name").value, w:weapon, ab:ability}));
   ws.onclose = () => toMenu(full ? "Комната занята: уже 7 игроков" : "Нет связи. Нажми «Играть» ещё раз");
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === "full") full = true;
     if (m.t === "hi") {
       players = {}; m.list.forEach(add); me = players[m.id];
-      $("menu").style.display = "none"; $("chat").style.display = showChat ? "block" : "none"; $("hit").style.display = $("dash").style.display = $("chatbtn").style.display = "block"; $("log").textContent = "";
+      $("menu").style.display = "none"; $("chat").style.display = showChat ? "block" : "none"; $("hit").style.display = $("dash").style.display = $("chatbtn").style.display = $("exit").style.display = "block"; $("log").textContent = "";
     }
     if (m.t === "add") add(m.p);
     if (m.t === "del") delete players[m.id];
@@ -147,8 +180,13 @@ $("play").onclick = () => {
     if (m.t === "swing" && q) { q.a = m.a; q.swing = performance.now(); }
     if (m.t === "hp" && q) {
       if (m.hp < q.hp) q.hurt = performance.now();
+      if (m.hp > q.hp) q.healed = performance.now();
       q.hp = m.hp;
       if (q === me && !q.hp) leaveGame("Тебя убил " + m.by);
+    }
+    if (m.t === "skill" && q) {
+      if (m.ab === "shield") q.guard = performance.now() + 2000;
+      if (q === me) dashReady = performance.now() + SKILL_CD[m.ab];
     }
     if (m.t === "arrow") arrows.push({x:m.x, y:m.y, a:m.a, t:performance.now()});
     if (m.t === "stop") {
@@ -170,10 +208,11 @@ $("play").onclick = () => {
   };
 };
 
-$("hit").onpointerdown = e => {
-  e.preventDefault();
+function attack(){
   if (me && me.hp > 0 && ws.readyState === 1) ws.send(JSON.stringify({t:"attack", a:Math.atan2(me.ly, me.lx)}));
-};
+}
+$("hit").onpointerdown = e => { e.preventDefault(); attack(); };
+$("exit").onclick = () => leaveGame("");
 function leaveGame(text){
   if (ws) { ws.onopen = ws.onmessage = ws.onclose = null; ws.close(); ws = null; }
   toMenu(text);
@@ -182,12 +221,39 @@ addEventListener("pagehide", () => leaveGame(""));
 document.addEventListener("visibilitychange", () => { if (document.hidden && ws) leaveGame("Ты вышел из игры"); });
 setInterval(() => { if (me && ws && ws.readyState === 1) ws.send('{"t":"ping"}'); }, 2000);
 
-$("dash").onpointerdown = e => {
-  e.preventDefault();
+function useSkill(){
   const now = performance.now();
-  if (!me || now < dashReady) return;
-  dashEnd = now + 180; dashReady = now + 2000;
-};
+  if (!me || me.hp <= 0 || now < dashReady) return;
+  if (ability !== "dash") { if (ws.readyState === 1) ws.send('{"t":"skill"}'); return; }
+  const d = Math.hypot(dx, dy);
+  dashX = d ? dx / d : me.lx; dashY = d ? dy / d : me.ly;
+  dashEnd = now + 180; dashReady = now + SKILL_CD.dash;
+}
+$("dash").onpointerdown = e => { e.preventDefault(); useSkill(); };
+
+// компьютер: клавиши по физическому расположению, раскладка не важна
+const MOVE = { KeyW:[0,-1], KeyS:[0,1], KeyA:[-1,0], KeyD:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0] };
+function keyMove(){
+  let x = 0, y = 0;
+  for (const k of keys) { x += MOVE[k][0]; y += MOVE[k][1]; }
+  x = Math.sign(x); y = Math.sign(y);
+  const d = Math.hypot(x, y) || 1;
+  dx = x / d; dy = y / d;
+}
+addEventListener("keydown", e => {
+  if (!me) return;
+  if (e.target === $("text")) { if (e.code === "Escape") $("text").blur(); return; }
+  if (MOVE[e.code]) { e.preventDefault(); keys.add(e.code); keyMove(); }
+  else if (e.code === "Space") { e.preventDefault(); attack(); }
+  else if (["ShiftLeft", "ShiftRight", "KeyE"].includes(e.code)) useSkill();
+  else if (e.code === "Enter") { e.preventDefault(); if (!showChat) $("chatbtn").click(); $("text").focus(); }
+});
+addEventListener("keyup", e => { if (keys.delete(e.code)) keyMove(); });
+function dropKeys(){ keys.clear(); keyMove(); }
+addEventListener("blur", dropKeys);
+$("text").addEventListener("focus", dropKeys);
+addEventListener("pointermove", e => { if (e.pointerType === "mouse") mouse = {x:e.clientX, y:e.clientY}; });
+addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") mouse = null; });
 
 $("form").onsubmit = e => {
   e.preventDefault();
@@ -196,7 +262,17 @@ $("form").onsubmit = e => {
   $("text").value = ""; $("text").blur();
 };
 
-cv.onpointerdown = e => { if (!stick) { stick = {id:e.pointerId, x:e.clientX, y:e.clientY}; cv.setPointerCapture(e.pointerId); } };
+cv.onpointerdown = e => {
+  if (e.pointerType === "mouse") {
+    if (e.button === 0) { e.preventDefault(); $("text").blur(); mouse = {x:e.clientX, y:e.clientY}; aim(); attack(); }
+    return;
+  }
+  if (!stick) { stick = {id:e.pointerId, x:e.clientX, y:e.clientY}; cv.setPointerCapture(e.pointerId); } };
+function aim(){
+  if (!me || !mouse) return;
+  const x = mouse.x - cv.width / 2, y = mouse.y - cv.height / 2, d = Math.hypot(x, y);
+  if (d > 1) { me.lx = x / d; me.ly = y / d; }
+}
 cv.onpointermove = e => {
   if (!stick || e.pointerId !== stick.id) return;
   const x = e.clientX - stick.x, y = e.clientY - stick.y, k = Math.max(50, Math.hypot(x, y));
@@ -249,10 +325,12 @@ function frame(t){
     me.y = Math.max(0, Math.min(SIZE, me.y + dy * 220 * dt));
   }
   if (t < dashEnd) {
-    me.x = Math.max(0, Math.min(SIZE, me.x + me.lx * 700 * dt));
-    me.y = Math.max(0, Math.min(SIZE, me.y + me.ly * 700 * dt));
+    me.x = Math.max(0, Math.min(SIZE, me.x + dashX * 700 * dt));
+    me.y = Math.max(0, Math.min(SIZE, me.y + dashY * 700 * dt));
   }
   $("dash").style.opacity = t < dashReady ? .4 : 1;
+  const wait = t < dashReady ? String(Math.ceil((dashReady - t) / 1000)) : ICON[ability];
+  if ($("dash").textContent !== wait) $("dash").textContent = wait;
   if (t - lastSend > 100 && (me.x !== sx || me.y !== sy) && ws.readyState === 1) {
     lastSend = t; sx = me.x; sy = me.y;
     ws.send(JSON.stringify({t:"move", x:Math.round(sx), y:Math.round(sy)}));
@@ -265,10 +343,11 @@ function frame(t){
     g.beginPath(); g.moveTo(px - 6, py - 8); g.lineTo(px, py); g.lineTo(px + 6, py - 8); g.stroke();
   }
   ground(ox, oy);
+  aim();
   if (showHitbox && me.hp > 0) zone(ox + me.x, oy + me.y, Math.atan2(me.ly, me.lx), me.w, "#ffffff22");
   for (const p of Object.values(players)) {
     const mx = p === me ? dx : p.tx - p.x, my = p === me ? dy : p.ty - p.y, d = Math.hypot(mx, my);
-    if (d > .1) { p.lx = mx / d; p.ly = my / d; }
+    if (d > .1 && !(p === me && mouse)) { p.lx = mx / d; p.ly = my / d; }
     if (p !== me) { const k = Math.min(1, dt * 12); p.x += mx * k; p.y += my * k; }
     const x = ox + p.x, y = oy + p.y;
     if (p.hp <= 0) continue;
@@ -298,6 +377,13 @@ function frame(t){
     if (red) {
       circle(x, y, R, `rgba(255,0,0,${red * .8})`);
       g.strokeStyle = `rgba(255,40,40,${red})`; g.lineWidth = 4; g.beginPath(); g.arc(x, y, R + 3, 0, 7); g.stroke();
+    }
+    if (t - p.healed < 800) {
+      g.strokeStyle = "#8ce99a"; g.lineWidth = 5; g.beginPath(); g.arc(x, y, R + 4 + (t - p.healed) / 60, 0, 7); g.stroke();
+    }
+    if (t < p.guard) {
+      circle(x, y, R + 12, "#4dabf755");
+      g.strokeStyle = "#a5d8ff"; g.lineWidth = 3; g.beginPath(); g.arc(x, y, R + 12, 0, 7); g.stroke();
     }
     for (const side of [-9, 9]) {
       circle(x + side, y - 5, 7, "#fff");
