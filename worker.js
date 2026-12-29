@@ -100,9 +100,14 @@ export default {
 export class Room extends DurableObject {
 
   players() {
-    return this.ctx.getWebSockets().filter(w =>
-      w.readyState === 1 && w.deserializeAttachment()
-    );
+    return this.ctx.getWebSockets().filter(w => {
+      try {
+        return w.readyState === 1 &&
+          !!w.deserializeAttachment();
+      } catch {
+        return false;
+      }
+    });
   }
 
   send(msg, except) {
@@ -336,15 +341,19 @@ export class Room extends DurableObject {
 
       await this.ctx.storage.setAlarm(Date.now() + 5000);
 
+      const list = this.players().map(w =>
+        w.deserializeAttachment()
+      );
+
       ws.send(JSON.stringify({
         t: "hi",
         id: p.id,
-        list: this.players().map(w =>
-          w.deserializeAttachment()
-        )
+        p,
+        list
       }));
 
       this.send({ t: "add", p }, ws);
+
       this.send({
         t: "chat",
         sys: true,
@@ -557,7 +566,13 @@ export class Room extends DurableObject {
   }
 
   leave(ws) {
-    const p = ws.deserializeAttachment();
+    let p;
+
+    try {
+      p = ws.deserializeAttachment();
+    } catch {
+      p = null;
+    }
 
     if (p) {
       ws.serializeAttachment(null);
