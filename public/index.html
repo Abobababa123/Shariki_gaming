@@ -1,1 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Шарики</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{overflow:hidden;background:#5aa845;font-family:system-ui,sans-serif;position:fixed;inset:0}
+canvas{display:block;touch-action:none}
+input,button{font:16px system-ui;border:0;border-radius:12px;padding:12px}
+button{background:#ffd43b;font-weight:700}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;background:#2f6b2a;color:#fff}
+#menu input,#menu button{width:240px;text-align:center}
+#chat{position:fixed;top:8px;left:8px;width:min(300px,80vw);display:none}
+#log{font-size:14px;color:#fff;background:#0006;border-radius:12px;padding:6px 10px;height:110px;overflow-y:auto;margin-bottom:6px;overflow-wrap:anywhere}
+#form{display:flex;gap:6px}
+#text{flex:1;min-width:0}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="menu">
+  <h1>Шарики</h1>
+  <input id="name" maxlength="12" placeholder="Твой ник">
+  <button id="play">Играть</button>
+  <p id="status"></p>
+</div>
+<div id="chat">
+  <div id="log"></div>
+  <form id="form"><input id="text" maxlength="120" placeholder="Сообщение" autocomplete="off"><button>➤</button></form>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $("c"), g = cv.getContext("2d"), SIZE = 2000, R = 24;
+let ws, me, players = {}, stick = null, dx = 0, dy = 0, lastSend = 0, sx, sy, prev = 0;
 
+function resize(){ cv.width = innerWidth; cv.height = innerHeight; }
+addEventListener("resize", resize); resize();
+
+const add = p => players[p.id] = {...p, tx:p.x, ty:p.y, lx:0, ly:1};
+
+function toMenu(text){
+  me = null; players = {}; stick = null; dx = dy = 0;
+  $("menu").style.display = "flex"; $("chat").style.display = "none";
+  $("play").disabled = false; $("status").textContent = text;
+}
+
+$("play").onclick = () => {
+  $("play").disabled = true; $("status").textContent = "Подключаюсь…";
+  let full = false;
+  ws = new WebSocket(location.origin.replace("http", "ws") + "/ws");
+  ws.onopen = () => ws.send(JSON.stringify({t:"join", name:$("name").value}));
+  ws.onclose = () => toMenu(full ? "Комната занята: уже 7 игроков" : "Нет связи. Нажми «Играть» ещё раз");
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.t === "full") full = true;
+    if (m.t === "hi") {
+      players = {}; m.list.forEach(add); me = players[m.id];
+      $("menu").style.display = "none"; $("chat").style.display = "block"; $("log").textContent = "";
+    }
+    if (m.t === "add") add(m.p);
+    if (m.t === "del") delete players[m.id];
+    if (m.t === "move" && players[m.id]) { players[m.id].tx = m.x; players[m.id].ty = m.y; }
+    if (m.t === "chat") {
+      const line = document.createElement("div"), who = document.createElement("b");
+      who.textContent = m.name + ": "; who.style.color = m.color;
+      line.append(who, m.text); $("log").append(line);
+      while ($("log").children.length > 30) $("log").firstChild.remove();
+      $("log").scrollTop = $("log").scrollHeight;
+    }
+  };
+};
+
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const text = $("text").value.trim();
+  if (text && ws.readyState === 1) ws.send(JSON.stringify({t:"chat", text}));
+  $("text").value = ""; $("text").blur();
+};
+
+cv.onpointerdown = e => { if (!stick) { stick = {id:e.pointerId, x:e.clientX, y:e.clientY}; cv.setPointerCapture(e.pointerId); } };
+cv.onpointermove = e => {
+  if (!stick || e.pointerId !== stick.id) return;
+  const x = e.clientX - stick.x, y = e.clientY - stick.y, k = Math.max(50, Math.hypot(x, y));
+  dx = x / k; dy = y / k;
+};
+cv.onpointerup = cv.onpointercancel = e => { if (stick && e.pointerId === stick.id) { stick = null; dx = dy = 0; } };
+
+function circle(x, y, r, color){ g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+
+function frame(t){
+  requestAnimationFrame(frame);
+  const dt = Math.min((t - prev) / 1000, .05); prev = t;
+  g.fillStyle = "#24511f"; g.fillRect(0, 0, cv.width, cv.height);
+  if (!me) return;
+  if (dx || dy) {
+    me.x = Math.max(0, Math.min(SIZE, me.x + dx * 220 * dt));
+    me.y = Math.max(0, Math.min(SIZE, me.y + dy * 220 * dt));
+  }
+  if (t - lastSend > 100 && (me.x !== sx || me.y !== sy) && ws.readyState === 1) {
+    lastSend = t; sx = me.x; sy = me.y;
+    ws.send(JSON.stringify({t:"move", x:Math.round(sx), y:Math.round(sy)}));
+  }
+  const ox = cv.width / 2 - me.x, oy = cv.height / 2 - me.y;
+  g.fillStyle = "#5aa845"; g.fillRect(ox - R, oy - R, SIZE + R * 2, SIZE + R * 2);
+  g.strokeStyle = "#478f36"; g.lineWidth = 2;
+  for (let x = 30; x < SIZE; x += 90) for (let y = 30; y < SIZE; y += 90) {
+    const px = ox + x + (y * 7) % 41, py = oy + y + (x * 3) % 37;
+    g.beginPath(); g.moveTo(px - 6, py - 8); g.lineTo(px, py); g.lineTo(px + 6, py - 8); g.stroke();
+  }
+  for (const p of Object.values(players)) {
+    const mx = p === me ? dx : p.tx - p.x, my = p === me ? dy : p.ty - p.y, d = Math.hypot(mx, my);
+    if (d > .1) { p.lx = mx / d; p.ly = my / d; }
+    if (p !== me) { const k = Math.min(1, dt * 12); p.x += mx * k; p.y += my * k; }
+    const x = ox + p.x, y = oy + p.y;
+    circle(x, y, R, p.color);
+    for (const side of [-9, 9]) {
+      circle(x + side, y - 5, 7, "#fff");
+      circle(x + side + p.lx * 3, y - 5 + p.ly * 3, 3.5, "#000");
+    }
+    g.fillStyle = "#fff"; g.font = "bold 14px system-ui"; g.textAlign = "center";
+    g.fillText(p.name, x, y + R + 18);
+  }
+  if (stick) { circle(stick.x, stick.y, 50, "#fff3"); circle(stick.x + dx * 40, stick.y + dy * 40, 22, "#fff8"); }
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
