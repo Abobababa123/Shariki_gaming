@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 const MAX = 7, SIZE = 2000;
+const CD = { sword: 500, spear: 800, bow: 900, bomb: 2500 };
 
 export default {
   fetch(req, env) {
@@ -36,35 +37,30 @@ export class Room extends DurableObject {
         name: String(m.name || "").trim().slice(0, 12) || "Шарик",
         color: `hsl(${Math.floor(Math.random() * 360)} 80% 55%)`,
         x: 900 + Math.random() * 200, y: 900 + Math.random() * 200,
-        hp: 100, hit: 0
+        hp: 100, hit: 0, w: Object.hasOwn(CD, m.w) ? m.w : "sword", seen: Date.now()
       };
       ws.serializeAttachment(p);
+      this.ctx.storage.setAlarm(Date.now() + 5000);
       ws.send(JSON.stringify({ t: "hi", id: p.id, list: this.players().map(w => w.deserializeAttachment()) }));
       this.send({ t: "add", p }, ws);
+      this.send({ t: "chat", sys: true, text: `👋 ${p.name} присоединился` });
       return;
     }
-    if (m.t === "respawn" && p.hp <= 0) {
-      p.hp = 100;
-      p.x = 100 + Math.random() * (SIZE - 200);
-      p.y = 100 + Math.random() * (SIZE - 200);
-      ws.serializeAttachment(p);
-      this.send({ t: "spawn", id: p.id, x: p.x, y: p.y });
-    } else if (m.t === "attack" && Number.isFinite(m.a)) {
-      if (p.hp <= 0 || Date.now() - p.hit < 500) return;
+    p.seen = Date.now();
+    ws.serializeAttachment(p);
+    if (m.t === "attack" && Number.isFinite(m.a)) {
+      if (p.hp <= 0 || Date.now() - p.hit < CD[p.w]) return;
       p.hit = Date.now();
       ws.serializeAttachment(p);
       this.send({ t: "swing", id: p.id, a: m.a });
-      for (const w of this.players()) {
-        if (w === ws) continue;
-        const q = w.deserializeAttachment();
-        const x = q.x - p.x, y = q.y - p.y;
-        const diff = Math.atan2(y, x) - m.a;
-        const angle = Math.abs(Math.atan2(Math.sin(diff), Math.cos(diff)));
-        if (q.hp <= 0 || Math.hypot(x, y) > 95 || angle > 1.2) continue;
-        q.hp = Math.max(0, q.hp - 25);
-        w.serializeAttachment(q);
-        this.send({ t: "hp", id: q.id, hp: q.hp });
-        if (!q.hp) this.send({ t: "chat", sys: true, text: `⚔️ ${p.name} убил ${q.name}` });
+      if (p.w === "bow") this.arrow(p, m.a);
+      else if (p.w === "bomb") this.bomb(p, m.a);
+      else {
+        const [range, width, dmg] = p.w === "spear" ? [140, .35, 35] : [95, 1.2, 25];
+        this.damage(p, dmg, q => {
+          const x = q.x - p.x, y = q.y - p.y, d = Math.atan2(y, x) - m.a;
+          return q.id !== p.id && Math.hypot(x, y) <= range && Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) <= width;
+        });
       }
     } else if (p.hp > 0 && m.t === "move" && Number.isFinite(m.x) && Number.isFinite(m.y)) {
       p.x = Math.max(0, Math.min(SIZE, m.x));
@@ -76,11 +72,45 @@ export class Room extends DurableObject {
       if (text) this.send({ t: "chat", name: p.name, color: p.color, text });
     }
   }
+  damage(p, dmg, test) {
+    let count = 0;
+    for (const w of this.players()) {
+      const q = w.deserializeAttachment();
+      if (q.hp <= 0 || !test(q)) continue;
+      count++;
+      q.hp = Math.max(0, q.hp - dmg);
+      w.serializeAttachment(q);
+      this.send({ t: "hp", id: q.id, hp: q.hp, by: p.name });
+      if (!q.hp) this.send({ t: "chat", sys: true, text: q.id === p.id ? `💥 ${p.name} подорвал себя` : `⚔️ ${p.name} убил ${q.name}` });
+    }
+    return count;
+  }
+  arrow(p, a) {
+    this.send({ t: "arrow", x: p.x, y: p.y, a });
+    let x = p.x, y = p.y, steps = 0;
+    const fly = () => {
+      x += Math.cos(a) * 30; y += Math.sin(a) * 30;
+      const hit = this.damage(p, 20, q => q.id !== p.id && Math.hypot(q.x - x, q.y - y) < 32);
+      if (hit) this.send({ t: "stop", x, y });
+      else if (++steps < 18) setTimeout(fly, 50);
+    };
+    setTimeout(fly, 50);
+  }
+  bomb(p, a) {
+    const x = p.x + Math.cos(a) * 180, y = p.y + Math.sin(a) * 180;
+    this.send({ t: "bomb", x, y });
+    setTimeout(() => this.damage(p, 50, q => Math.hypot(q.x - x, q.y - y) < 115), 1200);
+  }
+  async alarm() {
+    for (const w of this.players())
+      if (Date.now() - w.deserializeAttachment().seen > 8000) this.leave(w);
+    if (this.players().length) await this.ctx.storage.setAlarm(Date.now() + 5000);
+  }
   webSocketClose(ws) { this.leave(ws); }
   webSocketError(ws) { this.leave(ws); }
   leave(ws) {
     const p = ws.deserializeAttachment();
-    if (p) this.send({ t: "del", id: p.id }, ws);
+    if (p) { ws.serializeAttachment(null); this.send({ t: "del", id: p.id }, ws); }
     try { ws.close(1000); } catch {}
   }
 }
