@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="ru">
 <head>
@@ -47,7 +48,10 @@ let camera={x:0,y:0};
 let player={
   x:1050,y:1800,r:24,speed:220,
   color:"#3498db",name:"Игрок",
-  lx:0,ly:1
+  lx:0,ly:1,
+  hp:100,
+  maxHp:100,
+  hurt:0
 };
 
 let keys=new Set();
@@ -181,9 +185,12 @@ function createBanditCamp(){
       r:24,
       speed:85,
       hp:3,
+      maxHp:3,
       lx:-1,
       ly:0,
       attackAt:0,
+      swingStart:0,
+      swingHit:false,
       color:"#e03131"
     });
   });
@@ -218,14 +225,14 @@ function blocked(x,y){
     if(Math.hypot(x-t.x,y-(t.y+7))<r+t.r*.65)return true;
   }
 
-  for(const rock of rocks){
-    if(Math.hypot(x-rock.x,y-rock.y)<r+rock.r*.7)return true;
-  }
+  // Камни проходимые — коллизии с ними нет.
 
   return false;
 }
 
 function movePlayer(x,y,dt){
+  if(player.hp<=0)return;
+
   const d=Math.hypot(x,y);
   if(d<.01)return;
 
@@ -242,36 +249,154 @@ function movePlayer(x,y,dt){
   player.ly=y;
 }
 
+function banditBlocked(x,y,self){
+  if(
+    x<self.r||
+    y<self.r||
+    x>WORLD.w-self.r||
+    y>WORLD.h-self.r
+  )return true;
+
+  const onBridge=
+    x+self.r>BRIDGE.x&&
+    x-self.r<BRIDGE.x+BRIDGE.w&&
+    y+self.r>BRIDGE.y&&
+    y-self.r<BRIDGE.y+BRIDGE.h;
+
+  if(
+    x+self.r>RIVER.x&&
+    x-self.r<RIVER.x+RIVER.w&&
+    !onBridge
+  )return true;
+
+  for(const h of houses){
+    if(circleRect(x,y,self.r+3,h))return true;
+  }
+
+  for(const t of trees){
+    if(Math.hypot(x-t.x,y-(t.y+7))<self.r+t.r*.65)return true;
+  }
+
+  // Камни не мешают передвижению разбойников.
+
+  return false;
+}
+
+function separateBandits(){
+  for(let pass=0;pass<3;pass++){
+    for(let i=0;i<bandits.length;i++){
+      const a=bandits[i];
+      if(a.hp<=0)continue;
+
+      for(let j=i+1;j<bandits.length;j++){
+        const b=bandits[j];
+        if(b.hp<=0)continue;
+
+        let vx=b.x-a.x;
+        let vy=b.y-a.y;
+        let d=Math.hypot(vx,vy);
+
+        const minDist=a.r+b.r+9;
+
+        if(d<minDist){
+          if(d<.01){
+            vx=(i+1)*.7;
+            vy=(j+1)*.4;
+            d=Math.hypot(vx,vy);
+          }
+
+          const push=(minDist-d)/2;
+          const nx=vx/d;
+          const ny=vy/d;
+
+          const ax=a.x-nx*push;
+          const ay=a.y-ny*push;
+          const bx=b.x+nx*push;
+          const by=b.y+ny*push;
+
+          if(!banditBlocked(ax,ay,a)){
+            a.x=ax;
+            a.y=ay;
+          }
+
+          if(!banditBlocked(bx,by,b)){
+            b.x=bx;
+            b.y=by;
+          }
+        }
+      }
+    }
+  }
+}
+
 function updateBandits(dt,time){
   for(const b of bandits){
+    if(b.hp<=0)continue;
+
     const vx=player.x-b.x;
     const vy=player.y-b.y;
     const d=Math.hypot(vx,vy);
 
-    if(d<520){
+    if(d<520&&player.hp>0){
       b.lx=vx/(d||1);
       b.ly=vy/(d||1);
 
-      if(d>48){
+      // Преследование игрока с проверкой столкновений.
+      if(d>65){
         const nx=b.x+b.lx*b.speed*dt;
         const ny=b.y+b.ly*b.speed*dt;
 
-        const riverBlocked=
-          nx>RIVER.x-20&&nx<RIVER.x+RIVER.w+20&&
-          !(nx>BRIDGE.x&&nx<BRIDGE.x+BRIDGE.w&&
-            ny>BRIDGE.y&&ny<BRIDGE.y+BRIDGE.h);
+        if(!banditBlocked(nx,b.y,b))b.x=nx;
+        if(!banditBlocked(b.x,ny,b))b.y=ny;
+      }
 
-        if(!riverBlocked){
-          if(!houses.some(h=>circleRect(nx,b.y,b.r,h)))b.x=nx;
-          if(!houses.some(h=>circleRect(b.x,ny,b.r,h)))b.y=ny;
+      // Начало замаха мечом.
+      if(d<75&&time>b.attackAt){
+        b.attackAt=time+1100;
+        b.swingStart=time;
+        b.swingHit=false;
+      }
+
+      // Попадание в середине анимации замаха.
+      if(
+        b.swingStart&&
+        !b.swingHit&&
+        time-b.swingStart>=100&&
+        time-b.swingStart<260
+      ){
+        b.swingHit=true;
+
+        const hitDistance=Math.hypot(
+          player.x-b.x,
+          player.y-b.y
+        );
+
+        const towardX=(player.x-b.x)/(hitDistance||1);
+        const towardY=(player.y-b.y)/(hitDistance||1);
+
+        const facing=b.lx*towardX+b.ly*towardY;
+
+        if(hitDistance<83&&facing>.45){
+          damagePlayer(8,time);
         }
       }
-
-      if(d<52&&time>b.attackAt){
-        b.attackAt=time+1100;
-        showMessage("⚔️ Разбойник атакует!");
-      }
     }
+  }
+
+  separateBandits();
+}
+
+function damagePlayer(amount,time){
+  if(player.hp<=0)return;
+
+  player.hp=Math.max(0,player.hp-amount);
+  player.hurt=time;
+
+  if(player.hp<=0){
+    dx=0;
+    dy=0;
+    keys.clear();
+    showMessage("☠️ Ты проиграл. Здоровье закончилось.");
   }
 }
 
@@ -460,16 +585,27 @@ function drawDecor(){
   }
 }
 
-/* Персонаж — PvP-стиль.
-   Важно: координаты здесь мировые,
-   потому что камера уже смещает весь холст. */
-
-function drawPlayer(){
+function drawPlayer(time){
   const x=player.x;
   const y=player.y;
   const r=player.r;
 
   circle(x,y,r,player.color);
+
+  // Красная вспышка и обводка при получении урона.
+  const red=player.hurt
+    ?Math.max(0,1-(time-player.hurt)/2000)
+    :0;
+
+  if(red){
+    circle(x,y,r,`rgba(255,0,0,${red*.8})`);
+
+    g.strokeStyle=`rgba(255,40,40,${red})`;
+    g.lineWidth=4;
+    g.beginPath();
+    g.arc(x,y,r+3,0,Math.PI*2);
+    g.stroke();
+  }
 
   for(const side of [-9,9]){
     circle(x+side,y-5,7,"#fff");
@@ -485,20 +621,47 @@ function drawPlayer(){
   g.fillStyle="#fff";
   g.font="bold 14px system-ui";
   g.textAlign="center";
+  g.lineWidth=3;
+  g.strokeStyle="#000";
+  g.strokeText(player.name,x,y-r-18);
   g.fillText(player.name,x,y-r-18);
+
+  // Полоска HP под ником.
+  g.fillStyle="#400";
+  g.fillRect(x-25,y-r-13,50,7);
+
+  g.fillStyle="#f03e3e";
+  g.fillRect(
+    x-25,
+    y-r-13,
+    50*(player.hp/player.maxHp),
+    7
+  );
 }
 
-function drawBandit(b){
+function drawBandit(b,time){
+  if(b.hp<=0)return;
+
   const x=b.x;
   const y=b.y;
   const r=b.r;
-  const a=Math.atan2(b.ly,b.lx);
+
+  // Анимация замаха мечом.
+  const age=b.swingStart?time-b.swingStart:9999;
+  const swinging=age>=0&&age<280;
+
+  let a=Math.atan2(b.ly,b.lx)+.7;
+
+  if(swinging){
+    a=Math.atan2(b.ly,b.lx)-1.2+(age/280)*2.4;
+  }
 
   g.fillStyle="#0004";
   g.beginPath();
   g.ellipse(x+3,y+8,r,r*.65,0,0,Math.PI*2);
   g.fill();
 
+  // Меч за персонажем.
   g.save();
   g.translate(x,y);
   g.rotate(a);
@@ -545,7 +708,7 @@ function drawBandit(b){
   g.fillRect(x-20,y-r-8,40,5);
 
   g.fillStyle="#e03131";
-  g.fillRect(x-20,y-r-8,40*(b.hp/3),5);
+  g.fillRect(x-20,y-r-8,40*(b.hp/b.maxHp),5);
 }
 
 function drawCamp(){
@@ -669,6 +832,8 @@ function drawMinimap(){
   mg.fillStyle="#e03131";
 
   for(const b of bandits){
+    if(b.hp<=0)continue;
+
     mg.beginPath();
     mg.arc(
       b.x/WORLD.w*520,
@@ -768,7 +933,7 @@ addEventListener("blur",()=>{
   keyMove();
 });
 
-/* Джойстик в стиле PvP */
+/* Джойстик */
 
 cv.onpointerdown=e=>{
   if(e.pointerType==="mouse")return;
@@ -827,7 +992,7 @@ function drawJoystick(){
 function frame(t){
   requestAnimationFrame(frame);
 
-  const dt=Math.min((t-last)/1000,.05);
+  const dt=last?Math.min((t-last)/1000,.05):0;
   last=t;
 
   movePlayer(dx,dy,dt);
@@ -838,8 +1003,6 @@ function frame(t){
   g.fillRect(0,0,innerWidth,innerHeight);
 
   g.save();
-
-  // Камера смещает весь мир.
   g.translate(-camera.x,-camera.y);
 
   drawGround();
@@ -855,20 +1018,18 @@ function frame(t){
       draw:()=>drawTree(o)
     })),
 
-    ...bandits.map(o=>({
+    ...bandits.filter(o=>o.hp>0).map(o=>({
       y:o.y,
-      draw:()=>drawBandit(o)
-    })),
-
-    {
-      y:player.y,
-      draw:drawPlayer
-    }
+      draw:()=>drawBandit(o,t)
+    }))
   ];
 
   objects.sort((a,b)=>a.y-b.y);
 
   for(const o of objects)o.draw();
+
+  // Игрок рисуется последним.
+  drawPlayer(t);
 
   g.restore();
 
