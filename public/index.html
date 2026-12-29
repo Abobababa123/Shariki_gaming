@@ -21,11 +21,26 @@ button{background:#ffd43b;font-weight:700}
 #weapons{display:flex;gap:8px}
 #menu #weapons button{width:70px;background:#fff3;font-size:26px}
 #menu #weapons button.on{background:#ffd43b}
+#chatbtn{position:fixed;top:8px;right:8px;width:48px;height:48px;padding:0;font-size:22px;display:none}
+#chatbtn.off{opacity:.5}
+#menu #settings{display:none;flex-direction:column;align-items:center;gap:10px}
+#menu #settings.open{display:flex}
+#menu #hitbox.on{background:#ffd43b;color:#000}
+#menu #hitbox,#menu #gear{background:#fff3;color:#fff}
+#menu #help{position:absolute;top:12px;right:12px;width:48px;height:48px;padding:0;font-size:24px}
+#info{position:fixed;inset:0;z-index:2;display:none;overflow-y:auto;background:#2f6b2a;color:#fff;padding:20px;line-height:1.45}
+#info.open{display:block}
+#info>div{max-width:420px;margin:0 auto}
+#info h2{margin-bottom:8px}
+#info h3{margin:16px 0 6px}
+#info p{margin-bottom:6px}
+#info button{width:100%;margin-top:16px}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="menu">
+  <button id="help" aria-label="Об игре">?</button>
   <h1>Шарики</h1>
   <input id="name" maxlength="12" placeholder="Твой ник">
   <div id="weapons">
@@ -33,10 +48,33 @@ button{background:#ffd43b;font-weight:700}
   </div>
   <p id="wname">Меч</p>
   <button id="play">Играть</button>
+  <button id="gear">⚙️ Настройки</button>
+  <div id="settings">
+    <button id="hitbox"></button>
+  </div>
   <p id="status"></p>
+</div>
+<div id="info">
+  <div>
+    <h2>Шарики</h2>
+    <p>Игра про простую драку: выбери оружие и сражайся с другими шариками. В комнате до 7 игроков.</p>
+    <p><b>Версия:</b> 1.0</p>
+    <h3>Оружие</h3>
+    <p>У каждого игрока 100 здоровья.</p>
+    <p>⚔️ <b>Меч</b>: урон 25, удар раз в 0,5 с. Бьёт близко, но широко.</p>
+    <p>🔱 <b>Копьё</b>: урон 35, удар раз в 0,8 с. Бьёт дальше меча, но узко.</p>
+    <p>🏹 <b>Лук</b>: урон 20, выстрел раз в 0,9 с. Бьёт дальше всех.</p>
+    <p>💣 <b>Бомба</b>: урон 50, бросок раз в 2,5 с. Взрывается через 1,2 с и может ранить тебя самого.</p>
+    <h3>Управление</h3>
+    <p>Веди пальцем по полю, чтобы ходить. Удар идёт туда, куда смотрят глаза.</p>
+    <p>💨 Рывок: раз в 2 с.</p>
+    <p>💬 Скрыть или показать чат.</p>
+    <button id="close">Назад</button>
+  </div>
 </div>
 <button id="hit">⚔️</button>
 <button id="dash">💨</button>
+<button id="chatbtn" aria-label="Скрыть или показать чат">💬</button>
 <div id="chat">
   <div id="log"></div>
   <form id="form"><input id="text" maxlength="120" placeholder="Сообщение" autocomplete="off"><button>➤</button></form>
@@ -57,12 +95,34 @@ for (const b of document.querySelectorAll("#weapons button")) b.onclick = () => 
   $("hit").textContent = b.textContent;
 };
 
+let showHitbox = false, showChat = true;
+try { showHitbox = localStorage.getItem("hitbox") === "1"; } catch {}
+function drawSetting(){
+  $("hitbox").textContent = "Хитбоксы: " + (showHitbox ? "вкл" : "выкл");
+  $("hitbox").classList.toggle("on", showHitbox);
+}
+drawSetting();
+$("gear").onclick = () => $("settings").classList.toggle("open");
+$("hitbox").onclick = () => {
+  showHitbox = !showHitbox; drawSetting();
+  try { localStorage.setItem("hitbox", showHitbox ? "1" : "0"); } catch {}
+};
+$("chatbtn").onclick = () => {
+  showChat = !showChat;
+  $("chat").style.display = showChat ? "block" : "none";
+  $("chatbtn").classList.toggle("off", !showChat);
+  $("log").scrollTop = $("log").scrollHeight;
+};
+
+$("help").onclick = () => $("info").classList.add("open");
+$("close").onclick = () => $("info").classList.remove("open");
+
 const add = p => players[p.id] = {...p, tx:p.x, ty:p.y, lx:0, ly:1};
 
 function toMenu(text){
   me = null; players = {}; arrows = []; bombs = []; stick = null; dx = dy = 0;
   $("menu").style.display = "flex"; $("chat").style.display = "none";
-  $("hit").style.display = $("dash").style.display = "none";
+  $("hit").style.display = $("dash").style.display = $("chatbtn").style.display = "none";
   dashEnd = dashReady = 0;
   $("play").disabled = false; $("status").textContent = text;
 }
@@ -78,7 +138,7 @@ $("play").onclick = () => {
     if (m.t === "full") full = true;
     if (m.t === "hi") {
       players = {}; m.list.forEach(add); me = players[m.id];
-      $("menu").style.display = "none"; $("chat").style.display = "block"; $("hit").style.display = $("dash").style.display = "block"; $("log").textContent = "";
+      $("menu").style.display = "none"; $("chat").style.display = showChat ? "block" : "none"; $("hit").style.display = $("dash").style.display = $("chatbtn").style.display = "block"; $("log").textContent = "";
     }
     if (m.t === "add") add(m.p);
     if (m.t === "del") delete players[m.id];
@@ -86,11 +146,18 @@ $("play").onclick = () => {
     if (m.t === "move" && q) { q.tx = m.x; q.ty = m.y; }
     if (m.t === "swing" && q) { q.a = m.a; q.swing = performance.now(); }
     if (m.t === "hp" && q) {
+      if (m.hp < q.hp) q.hurt = performance.now();
       q.hp = m.hp;
       if (q === me && !q.hp) leaveGame("Тебя убил " + m.by);
     }
     if (m.t === "arrow") arrows.push({x:m.x, y:m.y, a:m.a, t:performance.now()});
-    if (m.t === "stop") arrows.shift();
+    if (m.t === "stop") {
+      const now = performance.now();
+      const off = r => Math.hypot(r.x + Math.cos(r.a) * (now - r.t) * .6 - m.x, r.y + Math.sin(r.a) * (now - r.t) * .6 - m.y);
+      let best = 0;
+      arrows.forEach((r, i) => { if (off(r) < off(arrows[best])) best = i; });
+      arrows.splice(best, 1);
+    }
     if (m.t === "bomb") bombs.push({x:m.x, y:m.y, t:performance.now()});
     if (m.t === "chat") {
       const line = document.createElement("div"), who = document.createElement("b");
@@ -139,6 +206,39 @@ cv.onpointerup = cv.onpointercancel = e => { if (stick && e.pointerId === stick.
 
 function circle(x, y, r, color){ g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
 
+function zone(x, y, a, w, color){
+  g.save(); g.translate(x, y); g.rotate(a);
+  g.fillStyle = color; g.strokeStyle = "#fff9"; g.lineWidth = 2; g.beginPath();
+  if (w === "sword") { g.moveTo(0, 0); g.arc(0, 0, 95, -1.2, 1.2); g.closePath(); }
+  else if (w === "spear") { g.moveTo(0, 0); g.arc(0, 0, 140, -.35, .35); g.closePath(); }
+  else if (w === "bow") { g.arc(30, 0, 32, Math.PI / 2, -Math.PI / 2); g.arc(540, 0, 32, -Math.PI / 2, Math.PI / 2); g.closePath(); }
+  else g.arc(180, 0, 115, 0, 7);
+  g.fill(); g.stroke(); g.restore();
+}
+
+let seed = 7;
+const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const stones = Array.from({length:110}, () => ({x:20 + rnd() * (SIZE - 40), y:20 + rnd() * (SIZE - 40), r:4 + rnd() * 10, a:rnd() * 3}));
+const paths = [
+  [0, 700, 500, 600, 1000, 1000, 1500, 1400, 2000, 1250],
+  [800, 0, 650, 500, 1000, 1000, 1350, 1500, 1150, 2000]
+];
+function ground(ox, oy){
+  g.lineCap = "round";
+  for (const [color, width] of [["#a8894f", 74], ["#c2a366", 62]]) {
+    g.strokeStyle = color; g.lineWidth = width;
+    for (const [a, b, c, d, e, f, h, i, j, k] of paths) {
+      g.beginPath(); g.moveTo(ox + a, oy + b); g.quadraticCurveTo(ox + c, oy + d, ox + e, oy + f); g.quadraticCurveTo(ox + h, oy + i, ox + j, oy + k); g.stroke();
+    }
+  }
+  g.lineCap = "butt";
+  for (const s of stones) {
+    for (const [color, shift, size] of [["#0003", 3, 1], ["#8d949a", 0, 1], ["#b5bcc2", -2, .55]]) {
+      g.fillStyle = color; g.beginPath(); g.ellipse(ox + s.x + shift, oy + s.y + shift, s.r * size, s.r * size * .7, s.a, 0, 7); g.fill();
+    }
+  }
+}
+
 function frame(t){
   requestAnimationFrame(frame);
   const dt = Math.min((t - prev) / 1000, .05); prev = t;
@@ -164,6 +264,8 @@ function frame(t){
     const px = ox + x + (y * 7) % 41, py = oy + y + (x * 3) % 37;
     g.beginPath(); g.moveTo(px - 6, py - 8); g.lineTo(px, py); g.lineTo(px + 6, py - 8); g.stroke();
   }
+  ground(ox, oy);
+  if (showHitbox && me.hp > 0) zone(ox + me.x, oy + me.y, Math.atan2(me.ly, me.lx), me.w, "#ffffff22");
   for (const p of Object.values(players)) {
     const mx = p === me ? dx : p.tx - p.x, my = p === me ? dy : p.ty - p.y, d = Math.hypot(mx, my);
     if (d > .1) { p.lx = mx / d; p.ly = my / d; }
@@ -171,8 +273,9 @@ function frame(t){
     const x = ox + p.x, y = oy + p.y;
     if (p.hp <= 0) continue;
     const age = t - (p.swing || -999), swinging = age < 200;
-    let a = swinging ? p.a : Math.atan2(p.ly, p.lx) + .7;
+    let a = swinging ? p.a : Math.atan2(p.ly, p.lx) + (p.w === "sword" ? .7 : 0);
     if (swinging && p.w === "sword") a += -1.2 + age / 200 * 2.4;
+    if (showHitbox && swinging) zone(x, y, p.a, p.w, "#ff000044");
     g.save(); g.translate(x, y); g.rotate(a);
     if (p.w === "sword") {
       g.fillStyle = "#7a4a21"; g.fillRect(R - 2, -3, 14, 6);
@@ -191,6 +294,11 @@ function frame(t){
     }
     g.restore();
     circle(x, y, R, p.color);
+    const red = p.hurt ? Math.max(0, 1 - (t - p.hurt) / 2000) : 0;
+    if (red) {
+      circle(x, y, R, `rgba(255,0,0,${red * .8})`);
+      g.strokeStyle = `rgba(255,40,40,${red})`; g.lineWidth = 4; g.beginPath(); g.arc(x, y, R + 3, 0, 7); g.stroke();
+    }
     for (const side of [-9, 9]) {
       circle(x + side, y - 5, 7, "#fff");
       circle(x + side + p.lx * 3, y - 5 + p.ly * 3, 3.5, "#000");
